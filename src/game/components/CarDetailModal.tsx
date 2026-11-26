@@ -140,7 +140,7 @@ export const CarDetailModal: React.FC<CarDetailModalProps> = ({
                   alt={`${spec.make} ${spec.model}`}
                   referrerPolicy="no-referrer"
                   onError={() => setImgFailed(true)}
-                  className="w-full h-full object-contain p-1.5"
+                  className="w-full h-full object-cover object-center"
                 />
               ) : (
                 <div className="w-full h-full p-4">

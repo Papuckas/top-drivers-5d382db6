@@ -1367,7 +1367,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
                     alt={`${round.playerCar.make} ${round.playerCar.model}`}
                     referrerPolicy="no-referrer"
                     onError={() => setPlayerImgFailed(true)}
-                    className="w-full h-full object-contain p-0.5"
+                    className="w-full h-full object-cover object-center"
                   />
                 ) : (
                   <div className="w-full h-full p-1">
@@ -1523,7 +1523,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
                     alt={`${round.aiCar.make} ${round.aiCar.model}`}
                     referrerPolicy="no-referrer"
                     onError={() => setAiImgFailed(true)}
-                    className="w-full h-full object-contain p-0.5"
+                    className="w-full h-full object-cover object-center"
                   />
                 ) : (
                   <div className="w-full h-full p-1">

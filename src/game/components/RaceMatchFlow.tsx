@@ -61,7 +61,7 @@ const CarPreviewVisual: React.FC<{ car: CarSpec; badgeText?: string }> = ({ car,
           alt={`${car.make} ${car.model}`}
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-contain p-1"
+          className="w-full h-full object-cover object-center"
         />
       ) : (
         <div className="w-full h-full px-3 pt-1.5 pb-1">

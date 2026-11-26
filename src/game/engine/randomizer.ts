@@ -20,6 +20,8 @@ export interface DifficultyConfig {
   aiUpgradeBudget: number;
   aiSmartAssign: number; // 0 = poor/random, 1 = optimal specialist
   extremeSurfaceChance: number;
+  drySurfaceChance: number;
+  wetSurfaceChance: number;
   cashMultiplier: number;
   bonusPackChance: number;
   bonusPackId?: string;
@@ -34,7 +36,9 @@ export const DIFFICULTY_CONFIGS: DifficultyConfig[] = [
     rqOffsetMax: -4,
     aiUpgradeBudget: 0,
     aiSmartAssign: 0.15,
-    extremeSurfaceChance: 0.1,
+    extremeSurfaceChance: 0.05,
+    drySurfaceChance: 0.8,
+    wetSurfaceChance: 0.15,
     cashMultiplier: 0.75,
     bonusPackChance: 0,
   },
@@ -46,7 +50,9 @@ export const DIFFICULTY_CONFIGS: DifficultyConfig[] = [
     rqOffsetMax: 2,
     aiUpgradeBudget: 1,
     aiSmartAssign: 0.4,
-    extremeSurfaceChance: 0.25,
+    extremeSurfaceChance: 0.08,
+    drySurfaceChance: 0.72,
+    wetSurfaceChance: 0.2,
     cashMultiplier: 1.0,
     bonusPackChance: 0.1,
     bonusPackId: 'plastics',
@@ -59,7 +65,9 @@ export const DIFFICULTY_CONFIGS: DifficultyConfig[] = [
     rqOffsetMax: 6,
     aiUpgradeBudget: 2,
     aiSmartAssign: 0.72,
-    extremeSurfaceChance: 0.45,
+    extremeSurfaceChance: 0.14,
+    drySurfaceChance: 0.64,
+    wetSurfaceChance: 0.22,
     cashMultiplier: 1.35,
     bonusPackChance: 0.25,
     bonusPackId: 'steel',
@@ -72,7 +80,9 @@ export const DIFFICULTY_CONFIGS: DifficultyConfig[] = [
     rqOffsetMax: 12,
     aiUpgradeBudget: 3,
     aiSmartAssign: 0.9,
-    extremeSurfaceChance: 0.68,
+    extremeSurfaceChance: 0.16,
+    drySurfaceChance: 0.58,
+    wetSurfaceChance: 0.26,
     cashMultiplier: 1.85,
     bonusPackChance: 0.45,
     bonusPackId: 'aluminum',
@@ -85,7 +95,9 @@ export const DIFFICULTY_CONFIGS: DifficultyConfig[] = [
     rqOffsetMax: 20,
     aiUpgradeBudget: 4,
     aiSmartAssign: 1.0,
-    extremeSurfaceChance: 0.85,
+    extremeSurfaceChance: 0.2,
+    drySurfaceChance: 0.5,
+    wetSurfaceChance: 0.3,
     cashMultiplier: 2.6,
     bonusPackChance: 0.65,
     bonusPackId: 'ceramic',
@@ -182,10 +194,13 @@ function rollRandomOpponentUpgradeBudget(difficulty: DifficultyLevel): number {
   return 1 + Math.floor(Math.random() * 3); // 1, 2, or 3 upgrades
 }
 
-/** Highest RQ an AI opponent car may have per difficulty (easy modes must be beatable). */
-export const AI_RQ_CAP: Partial<Record<DifficultyLevel, number>> = {
-  Peaceful: 45,
-  Easy: 50,
+/** Highest stock RQ an AI opponent car may have on each difficulty. */
+export const AI_RQ_CAP: Record<DifficultyLevel, number> = {
+  Peaceful: 35,
+  Easy: 45,
+  Medium: 50,
+  Extreme: 70,
+  Impossible: 90,
 };
 
 export function generateRandomRaceScenario(
@@ -206,22 +221,30 @@ export function generateRandomRaceScenario(
   const avgTopRq = top5.length > 0 ? top5.reduce((s, v) => s + v, 0) / top5.length : 25;
   const effectiveAvgRq = Math.min(avgTopRq, maxAvgForLimit);
 
-  // 1. Select 5 distinct track archetypes with difficulty-driven surface selection
-  const extremeSurfaces: SurfaceType[] = ['Snow', 'Ice', 'Mud', 'Gravel'];
-  const mildSurfaces: SurfaceType[] = ['Dry Asphalt', 'Wet Asphalt'];
-
+  // 1. Dry asphalt is most common, wet asphalt second and off-road last on every difficulty.
+  const offroadSurfaces: SurfaceType[] = ['Snow', 'Ice', 'Mud', 'Gravel'];
   const usedArchetypes = new Set<string>();
   const chosenTracks: Track[] = [];
 
   for (let i = 0; i < 5; i++) {
-    const wantExtreme = Math.random() < cfg.extremeSurfaceChance;
+    const roll = Math.random();
+    const desiredSurfaces: SurfaceType[] =
+      roll < cfg.drySurfaceChance
+        ? ['Dry Asphalt']
+        : roll < cfg.drySurfaceChance + cfg.wetSurfaceChance
+          ? ['Wet Asphalt']
+          : offroadSurfaces;
     const pool = TRACK_CATALOG.filter(
+      (t) => !usedArchetypes.has(t.archetype) && desiredSurfaces.includes(t.surface)
+    );
+    // Prefer another asphalt surface before falling back to any unused archetype.
+    const asphaltFallback = TRACK_CATALOG.filter(
       (t) =>
         !usedArchetypes.has(t.archetype) &&
-        (wantExtreme ? extremeSurfaces.includes(t.surface) : mildSurfaces.includes(t.surface))
+        (t.surface === 'Dry Asphalt' || t.surface === 'Wet Asphalt')
     );
     const fallbackPool = TRACK_CATALOG.filter((t) => !usedArchetypes.has(t.archetype));
-    const candidates = pool.length > 0 ? pool : fallbackPool;
+    const candidates = pool.length > 0 ? pool : asphaltFallback.length > 0 ? asphaltFallback : fallbackPool;
     const picked = candidates[Math.floor(Math.random() * candidates.length)];
     usedArchetypes.add(picked.archetype);
     chosenTracks.push(picked);
@@ -231,7 +254,7 @@ export function generateRandomRaceScenario(
   const minTargetRq = Math.max(10, Math.round(effectiveAvgRq + cfg.rqOffsetMin));
   const rawMaxTarget = Math.round(effectiveAvgRq + cfg.rqOffsetMax);
   const hardCeilingRq = Math.min(100, maxAvgForLimit + (difficulty === 'Impossible' ? 14 : difficulty === 'Extreme' ? 8 : 4));
-  const absoluteCap = AI_RQ_CAP[difficulty] ?? 100;
+  const absoluteCap = AI_RQ_CAP[difficulty];
   const maxTargetRq = Math.min(
     absoluteCap,
     hardCeilingRq,

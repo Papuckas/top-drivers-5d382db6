@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Lock, Shuffle, Play, AlertCircle } from 'lucide-react';
 import { RaceMatchFlow } from '../components/RaceMatchFlow';
-import { DIFFICULTY_CONFIGS } from '../engine/randomizer';
+import { AI_RQ_CAP, DIFFICULTY_CONFIGS } from '../engine/randomizer';
 import { useGame } from '../state/gameStore';
 import { AppRoute, DifficultyLevel, RaceScenario } from '../types/game';
 
@@ -135,11 +135,16 @@ export const RandomRacePage: React.FC<RandomRacePageProps> = ({ onNavigate }) =>
 
               <div className="pt-2 border-t border-slate-800/80 text-xs text-slate-300 space-y-1 tabular-nums">
                 <div>
-                  Tuning súpera: <strong className="font-mono">Náhodný (prevažne séria / 1–3 úpravy)</strong>
+                  Strop áut súpera: <strong className="font-mono text-amber-300">max. {AI_RQ_CAP[cfg.level]} RQ</strong>
                 </div>
                 <div>
-                  Šanca na extrémne počasie:{' '}
-                  <strong className="font-mono">{Math.round(cfg.extremeSurfaceChance * 100)}%</strong>
+                  Tuning súpera: <strong className="font-mono">Prevažne séria / ľahké úpravy</strong>
+                </div>
+                <div>
+                  Pomery tratí:{' '}
+                  <strong className="font-mono">
+                    {Math.round(cfg.drySurfaceChance * 100)}% suchý · {Math.round(cfg.wetSurfaceChance * 100)}% mokrý · {Math.round(cfg.extremeSurfaceChance * 100)}% terén
+                  </strong>
                 </div>
                 {cfg.bonusPackId && (
                   <div className="text-emerald-400">

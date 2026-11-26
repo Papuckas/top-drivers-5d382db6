@@ -87,7 +87,7 @@ export const CarCard: React.FC<CarCardProps> = ({
             alt={`${car.make} ${car.model}`}
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className="w-full h-full object-contain p-1"
+            className="w-full h-full object-cover object-center"
           />
         ) : (
           <div className="w-full h-full px-3 pt-2 pb-1">
