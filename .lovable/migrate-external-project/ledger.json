@@ -1,0 +1,8 @@
+[
+ {"capability":"code","source":"AI Studio Vite+Express app","outcome":"migrate","status":"verified","next_action":"none"},
+ {"capability":"schema","source":"data/app-store.json","outcome":"migrate","status":"verified","next_action":"none"},
+ {"capability":"records","source":"data/app-store.json (not in zip)","outcome":"migrate","status":"pending","next_action":"user provides app-store.json export if old players/catalog must carry over"},
+ {"capability":"auth identities","source":"username+password","outcome":"migrate to Cloud auth (username mapped to internal email, auto-confirm)","status":"verified","next_action":"old accounts need export"},
+ {"capability":"authorization/admin passcode","source":"server passcode","outcome":"migrate to user_roles + RPC","status":"implemented","next_action":"verify admin unlock in UI"},
+ {"capability":"gemini","source":"@google/genai dependency","outcome":"unused in code","status":"accepted","next_action":"none"}
+]

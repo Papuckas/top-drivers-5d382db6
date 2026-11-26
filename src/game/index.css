@@ -1,0 +1,75 @@
+
+@theme {
+  --font-display: "Barlow Condensed", sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #0c0f14;
+    color: #f1f5f9;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  button, a, select, input {
+    touch-action: manipulation;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Compact 3D race overlays on short mobile landscape viewports */
+@media (max-height: 500px) {
+  .race-hud-card {
+    width: 218px !important;
+  }
+  .race-hud-card-body {
+    padding: 0.375rem !important;
+    gap: 0.25rem !important;
+  }
+  .race-hud-thumb {
+    width: 3.75rem !important;
+  }
+  .race-hud-specs {
+    padding-top: 0.25rem !important;
+  }
+  .race-top-pill {
+    padding: 0.3rem 0.6rem !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Phones held sideways: keep chrome thin so the game gets the height */
+@media (orientation: landscape) and (max-height: 500px) {
+  html { font-size: 14px; }
+  .app-header { position: static !important; }
+  .app-header > div:first-child { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; min-height: 0 !important; height: auto !important; }
+  .app-telemetry > div { padding-top: 0.15rem !important; padding-bottom: 0.15rem !important; }
+  .app-main { padding-top: 0.6rem !important; padding-bottom: 0.6rem !important; padding-left: max(0.75rem, env(safe-area-inset-left)) !important; padding-right: max(0.75rem, env(safe-area-inset-right)) !important; }
+  .app-footer { display: none; }
+  .app-main h1 { font-size: clamp(1.5rem, 5.5vh + 0.5rem, 2.4rem) !important; line-height: 1.05 !important; }
+  .app-main h2 { font-size: clamp(1.15rem, 4vh + 0.4rem, 1.8rem) !important; }
+  [role="dialog"], .modal-scroll { max-height: 100dvh; overflow-y: auto; }
+}

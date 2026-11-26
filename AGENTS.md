@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- The imported game lives in `src/game/` and renders from `src/routes/index.tsx` and `src/routes/$.tsx` (ssr: false); the game keeps its own `*.php` screen paths, so the splat route must stay. Why: the game navigates with history.pushState.
+- tsconfig turns off noUncheckedIndexedAccess / exactOptionalPropertyTypes / noPropertyAccessFromIndexSignature. Why: imported game code was written without them.
+- Game accounts use username+password; `src/game/lib/api.ts` maps usernames to an internal email domain with auto-confirm on. Why: the original game had no emails.
+- Game rules (DNF, AI difficulty caps) are pure functions in `src/game/engine/` with tests in `src/test/game-rules.test.ts`.
