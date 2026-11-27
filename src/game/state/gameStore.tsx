@@ -51,6 +51,7 @@ export function createInitialProfile(username = 'Jazdec'): PlayerProfile {
     completedCampaignIds: [],
     completedChallengeIds: [],
     unopenedPacks: ['plastics'],
+    parking: [],
     garage: STARTER_GARAGE_CAR_IDS.map((carId) => ({
       instanceId: makeInstanceId(carId),
       carId,
@@ -101,6 +102,7 @@ function normalizeLoadedProfile(
     level: lvlInfo.level,
     rqLevel: Math.max(175, lvlInfo.rqLimit),
     unopenedPacks: Array.isArray(raw.unopenedPacks) ? raw.unopenedPacks : [],
+    parking: Array.isArray(raw.parking) ? raw.parking : [],
     customCars: globalCustomCars,
     carOverrides: globalCarOverrides,
     settings: {
@@ -125,6 +127,9 @@ interface GameContextValue {
   unlockAdmin: (passcode: string) => Promise<{ ok: boolean; error?: string }>;
   upgradeCar: (instanceId: string, branch: 'engineLvl' | 'weightLvl' | 'chassisLvl') => boolean;
   sellCar: (instanceId: string) => boolean;
+  sellParkingCar: (instanceId: string) => boolean;
+  moveParkingToGarage: (instanceId: string) => void;
+  deleteCarGlobally: (carId: string) => Promise<{ ok: boolean; error?: string }>;
   buyPack: (packId: string) => { ok: boolean; cars: CarSpec[]; error?: string };
   openRewardPack: (packId: string) => CarSpec[];
   openUnopenedPack: (packIndex: number) => { packId: string; cars: CarSpec[] } | null;
@@ -375,6 +380,31 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return sold;
   };
 
+  const sellParkingCar = (instanceId: string): boolean => {
+    const item = (profile.parking ?? []).find((g) => g.instanceId === instanceId);
+    const spec = item ? CAR_BY_ID[item.carId] : undefined;
+    if (!item || !spec) return false;
+    const value = getCarSellValue(spec, item);
+    setProfile((prev) => ({
+      ...prev,
+      cash: prev.cash + value,
+      parking: (prev.parking ?? []).filter((g) => g.instanceId !== instanceId),
+    }));
+    return true;
+  };
+
+  const moveParkingToGarage = (instanceId: string) => {
+    setProfile((prev) => {
+      const item = (prev.parking ?? []).find((g) => g.instanceId === instanceId);
+      if (!item) return prev;
+      return {
+        ...prev,
+        parking: prev.parking.filter((g) => g.instanceId !== instanceId),
+        garage: [item, ...prev.garage],
+      };
+    });
+  };
+
   const buyPack = (packId: string): { ok: boolean; cars: CarSpec[]; error?: string } => {
     const pack = PACK_BY_ID[packId];
     if (!pack) return { ok: false, cars: [], error: 'Balíček neexistuje.' };
@@ -395,7 +425,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setProfile((prev) => ({
       ...prev,
       cash: prev.cash - pack.price,
-      garage: [...newItems, ...prev.garage],
+      parking: [...newItems, ...(prev.parking ?? [])],
     }));
 
     return { ok: true, cars };
@@ -419,7 +449,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return {
         ...prev,
         unopenedPacks: nextUnopened,
-        garage: [...newItems, ...prev.garage],
+        parking: [...newItems, ...(prev.parking ?? [])],
       };
     });
     return cars;
@@ -445,7 +475,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return {
         ...prev,
         unopenedPacks: nextUnopened,
-        garage: [...newItems, ...prev.garage],
+        parking: [...newItems, ...(prev.parking ?? [])],
       };
     });
     return { packId, cars };
@@ -636,6 +666,26 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { ok: true };
   };
 
+  const deleteCarGlobally = async (carId: string): Promise<{ ok: boolean; error?: string }> => {
+    if (globalCatalog.customCars.some((c) => c.id === carId)) return deleteCustomCar(carId);
+    const base = CAR_BY_ID[carId];
+    if (!base) return { ok: false, error: 'Vozidlo neexistuje.' };
+    const res = await persistGlobalCatalogState(globalCatalog.customCars, {
+      ...globalCatalog.carOverrides,
+      [carId]: { ...base, deleted: true },
+    });
+    if (!res.ok) return res;
+    setProfile((prev) => {
+      const filteredGarage = prev.garage.filter((g) => g.carId !== carId);
+      return {
+        ...prev,
+        garage: filteredGarage.length >= 5 ? filteredGarage : prev.garage,
+        parking: (prev.parking ?? []).filter((g) => g.carId !== carId),
+      };
+    });
+    return { ok: true };
+  };
+
   const grantCarToGarage = (carId: string) => {
     if (!CAR_BY_ID[carId]) return;
     setProfile((prev) => ({
@@ -703,6 +753,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         unlockAdmin,
         upgradeCar,
         sellCar,
+        sellParkingCar,
+        moveParkingToGarage,
+        deleteCarGlobally,
         buyPack,
         openRewardPack,
         openUnopenedPack,
