@@ -6,3 +6,6 @@
 - [ ] Admin môže upravovať parametre a fotku auta priamo z garáže.
 - [ ] 3D autá: lepšie materiály, detaily karosérie, kolesá a osvetlenie.
 - [ ] Testy pravidiel, kontrola buildu a overenie v prehliadači.
+
+## Oprava načítania hry
+- [ ] Opraviť spoločný kontext hry pri priebežných aktualizáciách a overiť načítanie.

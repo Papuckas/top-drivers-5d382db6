@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { GameContext } from './gameContext';
+export { useGame } from './gameContext';
 import {
   CAR_BY_ID,
   CAR_CATALOG,
@@ -111,41 +113,6 @@ function normalizeLoadedProfile(
     },
   };
 }
-
-interface GameContextValue {
-  profile: PlayerProfile;
-  authUser: AuthUser | null;
-  authLoading: boolean;
-  adminConfigured: boolean;
-  randomRaceUnlocked: boolean;
-  login: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>;
-  register: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>;
-  logout: () => Promise<void>;
-  claimAdmin: (passcode: string) => Promise<{ ok: boolean; error?: string }>;
-  unlockAdmin: (passcode: string) => Promise<{ ok: boolean; error?: string }>;
-  upgradeCar: (instanceId: string, branch: 'engineLvl' | 'weightLvl' | 'chassisLvl') => boolean;
-  sellCar: (instanceId: string) => boolean;
-  buyPack: (packId: string) => { ok: boolean; cars: CarSpec[]; error?: string };
-  openRewardPack: (packId: string) => CarSpec[];
-  openUnopenedPack: (packIndex: number) => { packId: string; cars: CarSpec[] } | null;
-  recordMatchResult: (result: MatchSimulationResult, sourceId: string) => void;
-  startRandomRace: (difficulty: DifficultyLevel) => RaceScenario;
-  clearActiveRandomRace: () => void;
-  updateSettings: (patch: Partial<PlayerSettings>) => void;
-  addCustomCar: (car: CarSpec, alsoAddToGarage: boolean) => Promise<{ ok: boolean; error?: string }>;
-  importCustomCars: (
-    cars: CarSpec[],
-    alsoAddToGarage: boolean
-  ) => Promise<{ ok: boolean; count: number; error?: string }>;
-  updateCarSpec: (car: CarSpec) => Promise<{ ok: boolean; error?: string }>;
-  resetCarOverride: (carId: string) => Promise<{ ok: boolean; error?: string }>;
-  deleteCustomCar: (carId: string) => Promise<{ ok: boolean; error?: string }>;
-  grantCarToGarage: (carId: string) => void;
-  resetProgress: () => Promise<void>;
-  saveNow: () => Promise<void>;
-}
-
-const GameContext = createContext<GameContextValue | null>(null);
 
 export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
@@ -725,8 +692,3 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 };
 
-export function useGame() {
-  const ctx = useContext(GameContext);
-  if (!ctx) throw new Error('useGame must be used inside GameProvider');
-  return ctx;
-}

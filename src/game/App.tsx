@@ -9,7 +9,8 @@ import { RandomRacePage } from './pages/RandomRacePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ShopPage } from './pages/ShopPage';
 import { computeDeckRqSample, getLevelProgress } from './engine/progression';
-import { GameProvider, useGame } from './state/gameStore';
+import { GameProvider } from './state/gameStore';
+import { useGame } from './state/gameContext';
 import { AppRoute } from './types/game';
 
 const VALID_ROUTES: AppRoute[] = [

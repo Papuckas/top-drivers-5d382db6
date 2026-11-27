@@ -34,3 +34,5 @@ use the editor.
 - tsconfig turns off noUncheckedIndexedAccess / exactOptionalPropertyTypes / noPropertyAccessFromIndexSignature. Why: imported game code was written without them.
 - Game accounts use username+password; `src/game/lib/api.ts` maps usernames to an internal email domain with auto-confirm on. Why: the original game had no emails.
 - Game rules (DNF, AI difficulty caps) are pure functions in `src/game/engine/` with tests in `src/test/game-rules.test.ts`.
+
+- Keep the game context and hook in `src/game/state/gameContext.ts`, separate from the provider implementation; this preserves a shared context identity during hot updates.
