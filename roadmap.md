@@ -8,4 +8,4 @@
 - [ ] Testy pravidiel, kontrola buildu a overenie v prehliadači.
 
 ## Oprava načítania hry
-- [ ] Opraviť spoločný kontext hry pri priebežných aktualizáciách a overiť načítanie.
+- [x] Opraviť spoločný kontext hry pri priebežných aktualizáciách a overiť načítanie.
