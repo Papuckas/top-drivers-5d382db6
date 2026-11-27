@@ -1253,15 +1253,12 @@ export function syncCustomCars(
   activeCarOverrides = carOverrides;
   const effectiveBase = BASE_CAR_CATALOG.map((c) => carOverrides[c.id] ?? c);
   const effectiveCustom = customCars.map((c) => carOverrides[c.id] ?? c);
-  const all = [...effectiveBase, ...effectiveCustom];
   CAR_CATALOG.length = 0;
-  // Admin-deleted cars disappear from the catalog/packs, but stay resolvable
-  // by id so already-generated AI opponents never break.
-  CAR_CATALOG.push(...all.filter((c) => !c.deleted));
+  CAR_CATALOG.push(...effectiveBase, ...effectiveCustom);
   for (const key of Object.keys(CAR_BY_ID)) {
     delete CAR_BY_ID[key];
   }
-  for (const car of all) {
+  for (const car of CAR_CATALOG) {
     CAR_BY_ID[car.id] = car;
   }
 }

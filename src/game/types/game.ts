@@ -38,8 +38,6 @@ export type BodyType =
 
 export interface CarSpec {
   id: string;
-  /** Set by admin to remove the car from the game entirely. */
-  deleted?: boolean;
   make: string;
   model: string;
   year: number;
@@ -281,8 +279,6 @@ export interface PlayerProfile {
   completedChallengeIds: string[];
   unopenedPacks: string[];
   garage: PlayerCar[];
-  /** Cars from opened packs waiting to be sold or moved to the garage. */
-  parking: PlayerCar[];
   customCars: CarSpec[];
   carOverrides?: Record<string, CarSpec>;
   activeRandomScenario: RaceScenario | null;
