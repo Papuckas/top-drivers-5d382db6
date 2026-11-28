@@ -33,6 +33,7 @@ function createServerInitialProfile(username: string): Record<string, unknown> {
     completedCampaignIds: [],
     completedChallengeIds: [],
     unopenedPacks: ['plastics'],
+    parking: [],
     garage: STARTER_CAR_IDS.map((carId, idx) => ({
       instanceId: `${carId}_${now}_${idx}_${rid()}`,
       carId,
@@ -60,7 +61,8 @@ function sanitizeProfile(input: Record<string, unknown> | null, username: string
     unopenedPacks: Array.isArray(src.unopenedPacks)
       ? (src.unopenedPacks as unknown[]).filter((x): x is string => typeof x === 'string').slice(0, 100)
       : base.unopenedPacks,
-    garage: Array.isArray(src.garage) && (src.garage as unknown[]).length > 0 ? src.garage : base.garage,
+    garage: Array.isArray(src.garage) ? src.garage : base.garage,
+    parking: Array.isArray(src.parking) ? src.parking : [],
   } as unknown as PlayerProfile;
 }
 
@@ -69,6 +71,7 @@ export function setAuthToken(_token: string | null): void {
 }
 
 export interface GlobalCatalogPayload {
+  deletedCarIds?: string[];
   customCars: CarSpec[];
   carOverrides: Record<string, CarSpec>;
 }
@@ -105,9 +108,10 @@ async function loadSession(): Promise<AuthSessionResponse | null> {
 }
 
 export async function fetchGlobalCatalog(): Promise<GlobalCatalogPayload> {
-  const { data, error } = await supabase.from('catalog').select('custom_cars, car_overrides').eq('id', 1).maybeSingle();
+  const { data, error } = await supabase.from('catalog').select('custom_cars, car_overrides, deleted_car_ids').eq('id', 1).maybeSingle();
   if (error) throw new Error(error.message);
   return {
+    deletedCarIds: (data?.deleted_car_ids as string[] | undefined) ?? [],
     customCars: (data?.custom_cars as unknown as CarSpec[]) ?? [],
     carOverrides: (data?.car_overrides as unknown as Record<string, CarSpec>) ?? {},
   };
@@ -203,5 +207,10 @@ export async function saveGlobalCatalog(payload: GlobalCatalogPayload): Promise<
       updated_at: new Date().toISOString(),
     })
     .eq('id', 1);
+  if (error) throw new Error(error.message);
+}
+
+export async function removeCatalogCar(carId: string): Promise<void> {
+  const { error } = await supabase.rpc('remove_catalog_car', { car_id: carId });
   if (error) throw new Error(error.message);
 }

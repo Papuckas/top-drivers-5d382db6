@@ -171,7 +171,7 @@ function distributeTuning(budget: number, track: Track): TuningLevels {
 function rollRandomOpponentUpgradeBudget(difficulty: DifficultyLevel): number {
   const r = Math.random();
   // Easy modes stay beatable: never heavily upgraded opponents.
-  if (difficulty === 'Peaceful' || difficulty === 'Easy') {
+  if (difficulty === 'Peaceful' || difficulty === 'Easy' || difficulty === 'Medium') {
     if (r < 0.6) return 0;
     return 1 + Math.floor(Math.random() * 3);
   }
@@ -274,9 +274,7 @@ export function generateRandomRaceScenario(
       ? candidateCars
       : fallbackUnderCeiling.length >= 5
       ? fallbackUnderCeiling
-      : underAbsoluteCap.length >= 5
-      ? underAbsoluteCap
-      : CAR_CATALOG;
+      : underAbsoluteCap;
 
   const pickedAiCars: CarSpec[] = [];
   const usedIds = new Set<string>();

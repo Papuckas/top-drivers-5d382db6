@@ -279,6 +279,7 @@ export interface PlayerProfile {
   completedChallengeIds: string[];
   unopenedPacks: string[];
   garage: PlayerCar[];
+  parking: PlayerCar[];
   customCars: CarSpec[];
   carOverrides?: Record<string, CarSpec>;
   activeRandomScenario: RaceScenario | null;

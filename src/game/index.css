@@ -1,5 +1,22 @@
 
 @theme {
+  --color-background: #0c0f14;
+  --color-foreground: #f1f5f9;
+  --color-card: #141922;
+  --color-muted: #202733;
+  --color-muted-foreground: #94a3b8;
+  --color-primary: #f59e0b;
+  --color-primary-foreground: #0c0f14;
+  --color-secondary: #263341;
+  --color-secondary-foreground: #e2e8f0;
+  --color-accent: #334155;
+  --color-accent-foreground: #f1f5f9;
+  --color-destructive: #e11d48;
+  --color-destructive-foreground: #ffffff;
+  --color-border: #334155;
+  --color-input: #334155;
+  --color-ring: #f59e0b;
+  --color-overlay: #000000cc;
   --font-display: "Barlow Condensed", sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", monospace;
@@ -69,7 +86,7 @@
   .app-telemetry > div { padding-top: 0.15rem !important; padding-bottom: 0.15rem !important; }
   .app-main { padding-top: 0.6rem !important; padding-bottom: 0.6rem !important; padding-left: max(0.75rem, env(safe-area-inset-left)) !important; padding-right: max(0.75rem, env(safe-area-inset-right)) !important; }
   .app-footer { display: none; }
-  .app-main h1 { font-size: clamp(1.5rem, 5.5vh + 0.5rem, 2.4rem) !important; line-height: 1.05 !important; }
-  .app-main h2 { font-size: clamp(1.15rem, 4vh + 0.4rem, 1.8rem) !important; }
+  .app-main h1 { font-size: 1.8rem !important; line-height: 1.05 !important; }
+  .app-main h2 { font-size: 1.4rem !important; }
   [role="dialog"], .modal-scroll { max-height: 100dvh; overflow-y: auto; }
 }

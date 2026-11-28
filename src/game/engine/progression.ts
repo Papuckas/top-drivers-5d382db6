@@ -58,13 +58,7 @@ export function getLevelProgress(totalXp: number): LevelProgressInfo {
 }
 
 export function computeMatchXp(result: MatchSimulationResult): number {
-  const roundWins = result.rounds.filter((r) => r.winner === 'player').length;
-  if (result.playerWon) {
-    const scoreMargin = Math.max(0, result.playerTotalScore - result.aiTotalScore);
-    const marginBonus = Math.min(45, Math.round(scoreMargin / 25));
-    return 80 + roundWins * 8 + marginBonus;
-  }
-  return 35 + roundWins * 6;
+  return result.playerWon ? 20 : 8;
 }
 
 /**

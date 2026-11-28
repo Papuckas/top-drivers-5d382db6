@@ -17,6 +17,8 @@ import { soundEngine } from '../engine/audio';
 import { useGame } from '../state/gameStore';
 import { CarSpec, PlayerCar } from '../types/game';
 import { CarIllustration } from './CarIllustration';
+import { CarEditorModal } from './CarEditorModal';
+import { Button } from '@/components/ui/button';
 
 interface CarDetailModalProps {
   playerCar?: PlayerCar;
@@ -29,20 +31,22 @@ export const CarDetailModal: React.FC<CarDetailModalProps> = ({
   catalogCar,
   onClose,
 }) => {
-  const { profile, upgradeCar, sellCar } = useGame();
+  const { profile, authUser, upgradeCar, sellCar } = useGame();
+  const [editing, setEditing] = useState(false);
   const [confirmSell, setConfirmSell] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
 
   const liveCar = playerCar
     ? profile.garage.find((g) => g.instanceId === playerCar.instanceId) ?? playerCar
     : undefined;
-  const spec = liveCar ? CAR_BY_ID[liveCar.carId] : catalogCar;
+  const spec = liveCar ? CAR_BY_ID[liveCar.carId] : catalogCar ? CAR_BY_ID[catalogCar.id] : undefined;
 
   useEffect(() => {
     setImgFailed(false);
   }, [spec?.id, spec?.imageUrl]);
 
   if (!spec) return null;
+  if (editing) return <CarEditorModal car={spec} onClose={() => setEditing(false)} />;
 
   const isOwnedInstance = Boolean(liveCar);
   const ownedCount = profile.garage.filter((g) => g.carId === spec.id).length;
@@ -303,6 +307,7 @@ export const CarDetailModal: React.FC<CarDetailModalProps> = ({
         {/* Footer with Sell option */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-slate-800 bg-[#161B25]">
           <div className="flex items-center gap-3">
+            {authUser?.isAdmin && <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(true)}><Wrench />Upraviť vozidlo</Button>}
             {isOwnedInstance ? (
               canSell ? (
                 <button

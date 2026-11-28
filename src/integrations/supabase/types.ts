@@ -33,18 +33,21 @@ export type Database = {
         Row: {
           car_overrides: Json
           custom_cars: Json
+          deleted_car_ids: Json
           id: number
           updated_at: string
         }
         Insert: {
           car_overrides?: Json
           custom_cars?: Json
+          deleted_car_ids?: Json
           id?: number
           updated_at?: string
         }
         Update: {
           car_overrides?: Json
           custom_cars?: Json
+          deleted_car_ids?: Json
           id?: number
           updated_at?: string
         }
@@ -110,6 +113,7 @@ export type Database = {
         Returns: boolean
       }
       login_admin: { Args: { passcode: string }; Returns: boolean }
+      remove_catalog_car: { Args: { car_id: string }; Returns: undefined }
     }
     Enums: {
       app_role: "admin"

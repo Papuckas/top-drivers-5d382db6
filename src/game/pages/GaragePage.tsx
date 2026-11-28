@@ -7,6 +7,8 @@ import { BODY_TYPE_LABELS_SK, CAR_BY_ID, CAR_CATALOG, RARITY_ORDER } from '../da
 import { PACK_BY_ID } from '../data/campaign';
 import { useGame } from '../state/gameStore';
 import { BodyType, CarSpec, PlayerCar } from '../types/game';
+import { Button } from '@/components/ui/button';
+import { getCarSellValue } from '../data/cars';
 
 const BODY_FILTER_OPTIONS: BodyType[] = [
   'Combi',
@@ -23,9 +25,10 @@ const BODY_FILTER_OPTIONS: BodyType[] = [
 const CATALOG_PAGE_SIZE = 60;
 
 export const GaragePage: React.FC = () => {
-  const { profile, openUnopenedPack } = useGame();
+  const { profile, openUnopenedPack, acceptParkingCar, sellParkingCar } = useGame();
+  const [confirmParkingSale, setConfirmParkingSale] = useState<string | null>(null);
 
-  const [viewMode, setViewMode] = useState<'garage' | 'catalog'>('garage');
+  const [viewMode, setViewMode] = useState<'garage' | 'catalog' | 'parking'>('garage');
   const [query, setQuery] = useState('');
   const [rarityFilter, setRarityFilter] = useState('ALL');
   const [bodyFilter, setBodyFilter] = useState('ALL');
@@ -96,7 +99,7 @@ export const GaragePage: React.FC = () => {
 
   const filteredGarageCars = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return profile.garage
+    return (viewMode === 'parking' ? profile.parking : profile.garage)
       .filter((item) => {
         const spec = CAR_BY_ID[item.carId];
         return spec ? matchesSpecFilters(spec, q) : false;
@@ -109,6 +112,8 @@ export const GaragePage: React.FC = () => {
       });
   }, [
     profile.garage,
+    profile.parking,
+    viewMode,
     profile.carOverrides,
     query,
     rarityFilter,
@@ -153,7 +158,7 @@ export const GaragePage: React.FC = () => {
   };
 
   const visibleCatalogCars = filteredCatalogCars.slice(0, catalogLimit);
-  const activeCount = viewMode === 'garage' ? filteredGarageCars.length : filteredCatalogCars.length;
+  const activeCount = viewMode !== 'catalog' ? filteredGarageCars.length : filteredCatalogCars.length;
 
   return (
     <div className="space-y-6">
@@ -168,7 +173,7 @@ export const GaragePage: React.FC = () => {
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-white">
             {viewMode === 'garage'
               ? `Moja garáž (${profile.garage.length})`
-              : `Katalóg vozidiel (${CAR_CATALOG.length})`}
+              : viewMode === 'parking' ? `Parkovisko (${profile.parking.length})` : `Katalóg vozidiel (${CAR_CATALOG.length})`}
           </h1>
         </div>
 
@@ -187,6 +192,7 @@ export const GaragePage: React.FC = () => {
               <Car className="w-3.5 h-3.5" />
               Moja garáž ({profile.garage.length})
             </button>
+            <Button variant={viewMode === 'parking' ? 'default' : 'ghost'} size="sm" onClick={() => setViewMode('parking')}><Car />Parkovisko ({profile.parking.length})</Button>
             <button
               type="button"
               onClick={() => {
@@ -414,20 +420,29 @@ export const GaragePage: React.FC = () => {
             Skús upraviť kritériá filtrovania alebo otvor nový balíček v Obchode.
           </p>
         </div>
-      ) : viewMode === 'garage' ? (
+      ) : viewMode !== 'catalog' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filteredGarageCars.map((item) => {
             const spec = CAR_BY_ID[item.carId];
             if (!spec) return null;
             return (
+              <div key={item.instanceId} className="space-y-2">
               <CarCard
                 key={item.instanceId}
                 car={spec}
                 tuning={item}
                 settings={profile.settings}
-                actionLabel="Detail & Tuning"
-                onClick={() => setSelectedCar(item)}
+                actionLabel={viewMode === 'parking' ? 'Detail auta' : 'Detail & Tuning'}
+                onClick={() => viewMode === 'parking' ? setSelectedCatalogCar(spec) : setSelectedCar(item)}
               />
+              {viewMode === 'parking' && <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => acceptParkingCar(item.instanceId)}><Car />Do garáže</Button>
+                <Button size="sm" variant={confirmParkingSale === item.instanceId ? 'destructive' : 'secondary'} onClick={() => {
+                  if (confirmParkingSale !== item.instanceId) { setConfirmParkingSale(item.instanceId); return; }
+                  sellParkingCar(item.instanceId); setConfirmParkingSale(null);
+                }}>{confirmParkingSale === item.instanceId ? 'Potvrdiť predaj' : `Predať +$${getCarSellValue(spec, item).toLocaleString('sk-SK')}`}</Button>
+              </div>}
+              </div>
             );
           })}
         </div>

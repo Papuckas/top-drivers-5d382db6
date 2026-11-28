@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Play, Trophy } from 'lucide-react';
 import { RaceMatchFlow } from '../components/RaceMatchFlow';
-import { CAMPAIGN_STAGES, PACK_BY_ID, THEMATIC_CHALLENGES } from '../data/campaign';
+import { getCampaignStages, PACK_BY_ID, THEMATIC_CHALLENGES } from '../data/campaign';
+import { getCampaignAiTuning } from '../data/campaignExpansion';
+import { CAR_BY_ID, CAR_CATALOG } from '../data/cars';
 import { SURFACE_LABELS_SK, TRACK_BY_ID } from '../data/tracks';
 import { useGame } from '../state/gameStore';
 import {
@@ -18,6 +20,7 @@ interface CampaignPageProps {
 
 export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = 'campaign' }) => {
   const { profile } = useGame();
+  const CAMPAIGN_STAGES = getCampaignStages();
   const [tab, setTab] = useState<'campaign' | 'challenges'>(initialTab);
   const [region, setRegion] = useState<CampaignRegion>('USA');
   const [activeScenario, setActiveScenario] = useState<{
@@ -44,11 +47,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = 'campai
         roundNumber: idx + 1,
         trackId,
         aiCarId: stage.aiCarIds[idx],
-        aiTuning: {
-          engineLvl: Math.min(6, stage.stageNumber - 1),
-          weightLvl: Math.min(6, stage.stageNumber - 1),
-          chassisLvl: Math.min(6, stage.stageNumber - 1),
-        },
+        aiTuning: getCampaignAiTuning(stage.stageNumber, trackId),
       })),
     };
     setActiveScenario({ scenario });
@@ -68,7 +67,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = 'campai
       rounds: chal.trackIds.map((trackId, idx) => ({
         roundNumber: idx + 1,
         trackId,
-        aiCarId: chal.aiCarIds[idx],
+        aiCarId: CAR_BY_ID[chal.aiCarIds[idx]]?.id ?? CAR_CATALOG.find(chal.filterCheck)?.id ?? CAR_CATALOG[0]?.id ?? '',
         aiTuning: { engineLvl: 3, weightLvl: 3, chassisLvl: 3 },
       })),
     };
@@ -173,7 +172,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = 'campai
                       : 'border border-slate-800 bg-[#141922] text-slate-300 hover:text-white'
                   }`}
                 >
-                  {r} ({cleared}/5)
+                   {r} ({cleared}/15)
                 </button>
               );
             })}
@@ -193,7 +192,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = 'campai
                   <div className="space-y-2 flex-1">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span className="font-mono text-amber-400 font-semibold">
-                        Etapa {stage.stageNumber} / 5
+                        Etapa {stage.stageNumber} / 15
                       </span>
                       <span className="text-slate-600">·</span>
                       <span className="font-mono text-slate-300">

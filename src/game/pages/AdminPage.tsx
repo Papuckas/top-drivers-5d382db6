@@ -985,7 +985,7 @@ export const AdminPage: React.FC = () => {
                                 <RotateCcw className="w-3.5 h-3.5" />
                               </button>
                             )}
-                            {isCustom && (
+                            {authUser?.isAdmin && (
                               <button
                                 type="button"
                                 onClick={async () => {
@@ -993,6 +993,7 @@ export const AdminPage: React.FC = () => {
                                     setStatusMsg({ type: 'err', text: 'Pre zmazanie vozidla najprv odomkni režim správcu.' });
                                     return;
                                   }
+                                  if (!window.confirm(`Definitívne odstrániť ${car.make} ${car.model} z hry aj zo všetkých účtov? Tento krok sa nedá vrátiť.`)) return;
                                   const res = await deleteCustomCar(car.id);
                                   if (!res.ok) {
                                     setStatusMsg({ type: 'err', text: res.error ?? 'Zmazanie zlyhalo.' });
@@ -1004,7 +1005,7 @@ export const AdminPage: React.FC = () => {
                                   });
                                 }}
                                 className="p-1.5 rounded text-rose-400 hover:bg-rose-950/60 transition-colors cursor-pointer"
-                                title="Zmazať vlastné vozidlo"
+                                title="Definitívne odstrániť vozidlo zo všetkých účtov"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>

@@ -11,7 +11,8 @@ import {
   syncCustomCars,
 } from '../data/cars';
 import { PACK_BY_ID, rollPackCards, STARTER_GARAGE_CAR_IDS } from '../data/campaign';
-import { getLevelProgress } from '../engine/progression';
+import { computeMatchXp, getLevelProgress } from '../engine/progression';
+import { acceptParkedCar, sellParkedCar } from '../engine/parking';
 import { generateRandomRaceScenario } from '../engine/randomizer';
 import {
   claimAdminPasscode,
@@ -24,6 +25,7 @@ import {
   registerAccount,
   resetProfileOnServer,
   saveGlobalCatalog,
+  removeCatalogCar,
   saveProfileToServer,
 } from '../lib/api';
 import {
@@ -53,6 +55,7 @@ export function createInitialProfile(username = 'Jazdec'): PlayerProfile {
     completedCampaignIds: [],
     completedChallengeIds: [],
     unopenedPacks: ['plastics'],
+    parking: [],
     garage: STARTER_GARAGE_CAR_IDS.map((carId) => ({
       instanceId: makeInstanceId(carId),
       carId,
@@ -81,7 +84,7 @@ function normalizeLoadedProfile(
   fallbackUsername = 'Jazdec'
 ): PlayerProfile {
   const base = createInitialProfile(fallbackUsername);
-  if (!raw || !Array.isArray(raw.garage) || raw.garage.length === 0) {
+  if (!raw || !Array.isArray(raw.garage) || false) {
     return {
       ...base,
       customCars: globalCustomCars,
@@ -92,13 +95,16 @@ function normalizeLoadedProfile(
   const existingXp =
     typeof raw.xp === 'number' && raw.xp >= 0
       ? raw.xp
-      : Math.max(0, (raw.matchesPlayed ?? 0) * 65);
+      : Math.max(0, (raw.matchesPlayed ?? 0) * 20);
   const lvlInfo = getLevelProgress(existingXp);
 
   return {
     ...base,
     ...raw,
     username: raw.username || fallbackUsername,
+    garage: raw.garage.filter((car) => Boolean(CAR_BY_ID[car.carId])),
+    parking: (raw.parking ?? []).filter((car) => Boolean(CAR_BY_ID[car.carId])),
+    activeRandomScenario: raw.activeRandomScenario?.rounds.every((round) => CAR_BY_ID[round.aiCarId]) ? raw.activeRandomScenario : null,
     xp: existingXp,
     level: lvlInfo.level,
     rqLevel: Math.max(175, lvlInfo.rqLimit),
@@ -121,6 +127,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [globalCatalog, setGlobalCatalog] = useState<{
     customCars: CarSpec[];
     carOverrides: Record<string, CarSpec>;
+    deletedCarIds?: string[];
   }>({ customCars: [], carOverrides: {} });
 
   const [profile, setProfile] = useState<PlayerProfile>(() => createInitialProfile());
@@ -132,8 +139,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async function bootstrap() {
       let loadedCustom: CarSpec[] = [];
       let loadedOverrides: Record<string, CarSpec> = {};
+      let loadedDeleted: string[] = [];
       try {
         const cat = await fetchGlobalCatalog();
+        loadedDeleted = cat.deletedCarIds ?? [];
         loadedCustom = Array.isArray(cat.customCars) ? cat.customCars : [];
         loadedOverrides =
           cat.carOverrides && typeof cat.carOverrides === 'object' ? cat.carOverrides : {};
@@ -142,8 +151,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (cancelled) return;
-      syncCustomCars(loadedCustom, loadedOverrides);
-      setGlobalCatalog({ customCars: loadedCustom, carOverrides: loadedOverrides });
+      syncCustomCars(loadedCustom, loadedOverrides, loadedDeleted);
+      setGlobalCatalog({ customCars: loadedCustom, carOverrides: loadedOverrides, deletedCarIds: loadedDeleted });
 
       try {
         const adm = await fetchAdminStatus();
@@ -175,7 +184,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
-    syncCustomCars(globalCatalog.customCars, globalCatalog.carOverrides);
+    syncCustomCars(globalCatalog.customCars, globalCatalog.carOverrides, globalCatalog.deletedCarIds ?? []);
   }, [globalCatalog]);
 
   // Debounced server save for authenticated user profile
@@ -205,10 +214,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   ): Promise<{ ok: boolean; error?: string }> => {
     try {
       const cat = await fetchGlobalCatalog().catch(() => globalCatalog);
-      syncCustomCars(cat.customCars ?? [], cat.carOverrides ?? {});
+      syncCustomCars(cat.customCars ?? [], cat.carOverrides ?? {}, cat.deletedCarIds ?? []);
       setGlobalCatalog({
         customCars: cat.customCars ?? [],
         carOverrides: cat.carOverrides ?? {},
+        deletedCarIds: cat.deletedCarIds ?? [],
       });
 
       const res = await loginAccount(username, password);
@@ -236,10 +246,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   ): Promise<{ ok: boolean; error?: string }> => {
     try {
       const cat = await fetchGlobalCatalog().catch(() => globalCatalog);
-      syncCustomCars(cat.customCars ?? [], cat.carOverrides ?? {});
+      syncCustomCars(cat.customCars ?? [], cat.carOverrides ?? {}, cat.deletedCarIds ?? []);
       setGlobalCatalog({
         customCars: cat.customCars ?? [],
         carOverrides: cat.carOverrides ?? {},
+        deletedCarIds: cat.deletedCarIds ?? [],
       });
 
       const res = await registerAccount(username, password);
@@ -362,7 +373,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setProfile((prev) => ({
       ...prev,
       cash: prev.cash - pack.price,
-      garage: [...newItems, ...prev.garage],
+      parking: [...newItems, ...prev.parking],
     }));
 
     return { ok: true, cars };
@@ -386,7 +397,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return {
         ...prev,
         unopenedPacks: nextUnopened,
-        garage: [...newItems, ...prev.garage],
+        parking: [...newItems, ...prev.parking],
       };
     });
     return cars;
@@ -412,7 +423,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return {
         ...prev,
         unopenedPacks: nextUnopened,
-        garage: [...newItems, ...prev.garage],
+        parking: [...newItems, ...prev.parking],
       };
     });
     return { packId, cars };
@@ -421,7 +432,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const recordMatchResult = (result: MatchSimulationResult, sourceId: string) => {
     setProfile((prev) => {
       const nextMatches = prev.matchesPlayed + 1;
-      const nextXp = (prev.xp ?? 0) + (result.xpEarned ?? 50);
+      const nextXp = (prev.xp ?? 0) + computeMatchXp(result);
       const lvlInfo = getLevelProgress(nextXp);
       const completedCampaignIds =
         result.mode === 'campaign' &&
@@ -498,7 +509,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await saveGlobalCatalog({ customCars: nextCustom, carOverrides: nextOverrides });
       syncCustomCars(nextCustom, nextOverrides);
-      setGlobalCatalog({ customCars: nextCustom, carOverrides: nextOverrides });
+      setGlobalCatalog((prev) => ({ ...prev, customCars: nextCustom, carOverrides: nextOverrides }));
       setProfile((prev) => ({
         ...prev,
         customCars: nextCustom,
@@ -587,21 +598,22 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const deleteCustomCar = async (carId: string): Promise<{ ok: boolean; error?: string }> => {
-    const nextCustom = globalCatalog.customCars.filter((c) => c.id !== carId);
-    const nextOverrides = { ...globalCatalog.carOverrides };
-    delete nextOverrides[carId];
-    const res = await persistGlobalCatalogState(nextCustom, nextOverrides);
-    if (!res.ok) return res;
-
-    setProfile((prev) => {
-      const filteredGarage = prev.garage.filter((g) => g.carId !== carId);
-      return {
-        ...prev,
-        garage: filteredGarage.length >= 5 ? filteredGarage : prev.garage,
-      };
-    });
-    return { ok: true };
+    try {
+      await removeCatalogCar(carId);
+      const cat = await fetchGlobalCatalog();
+      syncCustomCars(cat.customCars, cat.carOverrides, cat.deletedCarIds ?? []);
+      setGlobalCatalog(cat);
+      setProfile((prev) => ({ ...prev, customCars: cat.customCars, carOverrides: cat.carOverrides,
+        garage: prev.garage.filter((car) => car.carId !== carId),
+        parking: prev.parking.filter((car) => car.carId !== carId), activeRandomScenario: null }));
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Odstránenie zlyhalo.' };
+    }
   };
+
+  const acceptParkingCar = (instanceId: string) => setProfile((prev) => acceptParkedCar(prev, instanceId));
+  const sellParkingCar = (instanceId: string) => setProfile((prev) => sellParkedCar(prev, instanceId));
 
   const grantCarToGarage = (carId: string) => {
     if (!CAR_BY_ID[carId]) return;
@@ -670,6 +682,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         unlockAdmin,
         upgradeCar,
         sellCar,
+        acceptParkingCar,
+        sellParkingCar,
         buyPack,
         openRewardPack,
         openUnopenedPack,

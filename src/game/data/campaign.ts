@@ -1,4 +1,5 @@
 import { CampaignStage, CardPack, CarSpec, ChallengeSpec, RarityTier } from '../types/game';
+import { expandAndBalanceCampaign } from './campaignExpansion';
 
 const RARITY_RANK: Record<RarityTier, number> = {
   Common: 0,
@@ -135,7 +136,7 @@ export const PACK_BY_ID: Record<string, CardPack> = Object.fromEntries(
   CARD_PACKS.map((p) => [p.id, p])
 );
 
-export const CAMPAIGN_STAGES: CampaignStage[] = [
+const BASE_CAMPAIGN_STAGES: CampaignStage[] = [
   // ================= USA =================
   {
     id: 'usa_1',
@@ -502,6 +503,9 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
     firstClearPackId: 'carbon_fiber',
   },
 ];
+
+export const getCampaignStages = () => expandAndBalanceCampaign(BASE_CAMPAIGN_STAGES);
+export const CAMPAIGN_STAGES = getCampaignStages();
 
 export const THEMATIC_CHALLENGES: ChallengeSpec[] = [
   {

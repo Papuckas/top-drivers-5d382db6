@@ -14,6 +14,8 @@ interface GameContextValue {
   unlockAdmin: (passcode: string) => Promise<{ ok: boolean; error?: string }>;
   upgradeCar: (instanceId: string, branch: 'engineLvl' | 'weightLvl' | 'chassisLvl') => boolean;
   sellCar: (instanceId: string) => boolean;
+  acceptParkingCar: (instanceId: string) => void;
+  sellParkingCar: (instanceId: string) => void;
   buyPack: (packId: string) => { ok: boolean; cars: CarSpec[]; error?: string };
   openRewardPack: (packId: string) => CarSpec[];
   openUnopenedPack: (packIndex: number) => { packId: string; cars: CarSpec[] } | null;

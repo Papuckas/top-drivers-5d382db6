@@ -26,7 +26,7 @@ export const PackOpeningModal: React.FC<PackOpeningModalProps> = ({
       <div className="w-full max-w-5xl rounded-2xl border border-slate-700 bg-[#12161E] shadow-2xl overflow-hidden max-h-[94dvh] flex flex-col">
         <div className="flex items-center justify-between px-4 py-2.5 sm:px-6 sm:py-4 border-b border-slate-800 bg-[#161B25]">
           <div>
-            <div className="text-xs text-amber-400 font-medium">Nové prírastky do garáže</div>
+            <div className="text-xs text-amber-400 font-medium">Nové autá na parkovisku</div>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-white">{packName}</h2>
           </div>
           <button
@@ -57,7 +57,7 @@ export const PackOpeningModal: React.FC<PackOpeningModalProps> = ({
 
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-6 sm:py-4 border-t border-slate-800 bg-[#161B25]">
           <span className="text-xs text-slate-400">
-            Všetky získané vozidlá ({cards.length}) boli automaticky pridané do Mojej garáže.
+            Získané vozidlá ({cards.length}) čakajú na parkovisku.
           </span>
           <button
             type="button"

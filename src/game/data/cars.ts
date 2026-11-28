@@ -1244,17 +1244,20 @@ export const CAR_BY_ID: Record<string, CarSpec> = Object.fromEntries(
 
 let activeCustomCars: CarSpec[] = [];
 let activeCarOverrides: Record<string, CarSpec> = {};
+let activeDeletedCarIds: string[] = [];
 
 export function syncCustomCars(
   customCars: CarSpec[],
-  carOverrides: Record<string, CarSpec> = activeCarOverrides
+  carOverrides: Record<string, CarSpec> = activeCarOverrides,
+  deletedCarIds: string[] = activeDeletedCarIds
 ) {
+  activeDeletedCarIds = deletedCarIds;
   activeCustomCars = customCars;
   activeCarOverrides = carOverrides;
   const effectiveBase = BASE_CAR_CATALOG.map((c) => carOverrides[c.id] ?? c);
   const effectiveCustom = customCars.map((c) => carOverrides[c.id] ?? c);
   CAR_CATALOG.length = 0;
-  CAR_CATALOG.push(...effectiveBase, ...effectiveCustom);
+  CAR_CATALOG.push(...[...effectiveBase, ...effectiveCustom].filter((car) => !deletedCarIds.includes(car.id)));
   for (const key of Object.keys(CAR_BY_ID)) {
     delete CAR_BY_ID[key];
   }
