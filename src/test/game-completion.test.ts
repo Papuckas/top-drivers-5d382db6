@@ -1,0 +1,69 @@
+import { describe, expect, it, vi } from 'vitest';
+import { CAR_BY_ID } from '@/game/data/cars';
+import { getCampaignStages } from '@/game/data/campaign';
+import { CAMPAIGN_AI_RQ_CAPS, getCampaignAiTuning } from '@/game/data/campaignExpansion';
+import { DIFFICULTY_CONFIGS, generateRandomRaceScenario } from '@/game/engine/randomizer';
+import { computeMatchXp } from '@/game/engine/progression';
+import { acceptParkedCar, sellParkedCar } from '@/game/engine/parking';
+import { TRACK_BY_ID } from '@/game/data/tracks';
+import type { MatchSimulationResult, PlayerProfile } from '@/game/types/game';
+
+describe('completed game rules', () => {
+  it('awards exactly 20 XP for a win regardless of score', () => {
+    expect(computeMatchXp({ playerWon: true, totalPlayerPoints: 1200 } as unknown as MatchSimulationResult)).toBe(20);
+    expect(computeMatchXp({ playerWon: false } as MatchSimulationResult)).toBeLessThan(20);
+  });
+  it('has 15 sequential stages per region with valid opponents within the stage cap', () => {
+    const stages = getCampaignStages();
+    for (const region of ['USA', 'Európa', 'Ázia']) {
+      expect(stages.filter(s => s.region === region).map(s => s.stageNumber)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+    }
+    for (const stage of stages) {
+      expect(stage.aiCarIds).toHaveLength(5);
+      for (const id of stage.aiCarIds) {
+        const spec = CAR_BY_ID[id];
+        expect(spec).toBeDefined();
+        expect(spec?.rq).toBeLessThanOrEqual(CAMPAIGN_AI_RQ_CAPS[stage.stageNumber - 1]);
+      }
+      for (const id of stage.trackIds) expect(TRACK_BY_ID[id]).toBeDefined();
+    }
+    expect(getCampaignAiTuning(1, 'tokyo_loop_dry_asphalt')).toEqual({ engineLvl: 0, weightLvl: 0, chassisLvl: 0 });
+  });
+  it('caps all difficulty levels at 35, 45, 50, 70 and 90 RQ', () => {
+    const caps = { Peaceful: 35, Easy: 45, Medium: 50, Extreme: 70, Impossible: 90 };
+    for (const cfg of DIFFICULTY_CONFIGS) for (let i = 0; i < 20; i++) {
+      const scenario = generateRandomRaceScenario(cfg.level, [], 500);
+      for (const round of scenario.rounds) expect(CAR_BY_ID[round.aiCarId]?.rq).toBeLessThanOrEqual(caps[cfg.level]);
+    }
+  });
+  it('orders dry, wet and offroad frequency and chooses those surface buckets', () => {
+    for (const cfg of DIFFICULTY_CONFIGS) {
+      expect(cfg.drySurfaceChance).toBeGreaterThan(cfg.wetSurfaceChance);
+      expect(cfg.wetSurfaceChance).toBeGreaterThan(1 - cfg.drySurfaceChance - cfg.wetSurfaceChance);
+    }
+    for (const [roll, surface] of [[0, 'Dry Asphalt'], [0.73, 'Wet Asphalt'], [0.99, 'offroad']] as const) {
+      vi.spyOn(Math, 'random').mockReturnValue(roll);
+      const scenario = generateRandomRaceScenario('Easy', [], 175);
+      const first = TRACK_BY_ID[scenario.rounds[0]?.trackId ?? ''];
+      expect(first).toBeDefined();
+      if (surface === 'offroad') expect(['Snow', 'Ice', 'Mud', 'Gravel']).toContain(first?.surface);
+      else expect(first?.surface).toBe(surface);
+      vi.restoreAllMocks();
+    }
+  });
+  const parked = { instanceId: 'parked', carId: 'honda_civic_eg', engineLvl: 0, weightLvl: 0, chassisLvl: 0, acquiredAt: 0 };
+  const profile = { parking: [parked], garage: [], cash: 100 } as unknown as PlayerProfile;
+  it('moves a parked card into the garage exactly once', () => {
+    const accepted = acceptParkedCar(profile, 'parked');
+    expect(accepted.parking).toHaveLength(0);
+    expect(accepted.garage).toEqual([parked]);
+    expect(acceptParkedCar(accepted, 'parked')).toEqual(accepted);
+  });
+  it('sells a parked card without granting cash twice', () => {
+    const sold = sellParkedCar(profile, 'parked');
+    expect(sold.parking).toHaveLength(0);
+    expect(sold.garage).toHaveLength(0);
+    expect(sold.cash).toBeGreaterThan(100);
+    expect(sellParkedCar(sold, 'parked').cash).toBe(sold.cash);
+  });
+});

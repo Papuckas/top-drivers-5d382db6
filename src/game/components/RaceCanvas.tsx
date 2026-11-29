@@ -922,6 +922,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
       }
 
       renderer.render(scene, camera);
+      container.dataset['sceneReady'] = 'true';
       afterDraw(tick);
     };
 

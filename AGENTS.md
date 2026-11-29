@@ -36,3 +36,6 @@ use the editor.
 - Game rules (DNF, AI difficulty caps) are pure functions in `src/game/engine/` with tests in `src/test/game-rules.test.ts`.
 
 - Keep the game context and hook in `src/game/state/gameContext.ts`, separate from the provider implementation; this preserves a shared context identity during hot updates.
+- Preserve catalog tombstones on every catalog synchronization; otherwise editing another car revives removed models.
+- Urban towers stay at least 65 scene units from all road samples and TV lateral zoom is capped; this keeps the moving camera corridor clear.
+- Race canvases expose data-scene-ready after drawing; browser checks must wait for a real rendered frame.

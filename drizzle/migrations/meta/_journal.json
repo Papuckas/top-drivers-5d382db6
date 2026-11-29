@@ -15,6 +15,13 @@
       "when": 1795851008980,
       "tag": "0001_catalog_permanent_removal",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795942969505,
+      "tag": "0002_purge_removed_cars_from_profiles",
+      "breakpoints": true
     }
   ]
 }

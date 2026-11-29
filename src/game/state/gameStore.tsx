@@ -508,7 +508,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   ): Promise<{ ok: boolean; error?: string }> => {
     try {
       await saveGlobalCatalog({ customCars: nextCustom, carOverrides: nextOverrides });
-      syncCustomCars(nextCustom, nextOverrides);
+      syncCustomCars(nextCustom, nextOverrides, globalCatalog.deletedCarIds ?? []);
       setGlobalCatalog((prev) => ({ ...prev, customCars: nextCustom, carOverrides: nextOverrides }));
       setProfile((prev) => ({
         ...prev,
