@@ -627,10 +627,10 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
         aiCar.setBraking(aBraking || (state.tNorm > 0.96 && state.aSpeedMs > 1));
 
         // Subtle chassis squat/dive (X) and cornering body roll (Z)
-        playerCar.chassisGroup.rotation.x = THREE.MathUtils.clamp(-state.pLongG * 0.045, -0.065, 0.065);
-        playerCar.chassisGroup.rotation.z = THREE.MathUtils.clamp(-state.pLatG * 0.055, -0.09, 0.09);
-        aiCar.chassisGroup.rotation.x = THREE.MathUtils.clamp(-state.aLongG * 0.045, -0.065, 0.065);
-        aiCar.chassisGroup.rotation.z = THREE.MathUtils.clamp(-state.aLatG * 0.055, -0.09, 0.09);
+        playerCar.chassisGroup.rotation.x = THREE.MathUtils.damp(playerCar.chassisGroup.rotation.x, THREE.MathUtils.clamp(-state.pLongG * 0.045, -0.065, 0.065), 9, dt);
+        playerCar.chassisGroup.rotation.z = THREE.MathUtils.damp(playerCar.chassisGroup.rotation.z, THREE.MathUtils.clamp(-state.pLatG * 0.055, -0.09, 0.09), 9, dt);
+        aiCar.chassisGroup.rotation.x = THREE.MathUtils.damp(aiCar.chassisGroup.rotation.x, THREE.MathUtils.clamp(-state.aLongG * 0.045, -0.065, 0.065), 9, dt);
+        aiCar.chassisGroup.rotation.z = THREE.MathUtils.damp(aiCar.chassisGroup.rotation.z, THREE.MathUtils.clamp(-state.aLatG * 0.055, -0.09, 0.09), 9, dt);
 
         playerCar.root.position.copy(_pPos);
         playerCar.root.quaternion.copy(_pQuat);
@@ -809,9 +809,9 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           _sideVec.crossVectors(_worldUp, _pFwd).normalize();
           _desiredCamPos
             .copy(_pPos)
-            .addScaledVector(_sideVec, 34 * zoom)
-            .addScaledVector(_pFwd, 15 * zoom)
-            .addScaledVector(_worldUp, 17 * zoom);
+            .addScaledVector(_sideVec, 24 * Math.min(zoom, 1.5))
+            .addScaledVector(_pFwd, 10 * Math.min(zoom, 1.5))
+            .addScaledVector(_worldUp, 14 * zoom);
           _desiredLookAt
             .copy(_pPos)
             .addScaledVector(_pFwd, 4.5)

@@ -181,15 +181,11 @@ function rollRandomOpponentUpgradeBudget(difficulty: DifficultyLevel): number {
   // ~85% stock (0) or light 1-3 upgrades
   if (r < 0.02) return 24;
   if (r < 0.15) {
-    if (difficulty === 'Medium') return 5 + Math.floor(Math.random() * 9);
     if (difficulty === 'Extreme') return 6 + Math.floor(Math.random() * 14);
     return 9 + Math.floor(Math.random() * 14);
   }
   // 85% bucket: mostly stock on Peaceful/Easy, light 1-3 upgrades otherwise
-  const stockChance =
-    difficulty === 'Medium'
-      ? 0.44
-      : 0.34;
+  const stockChance = 0.34;
   if (Math.random() < stockChance) return 0;
   return 1 + Math.floor(Math.random() * 3); // 1, 2, or 3 upgrades
 }

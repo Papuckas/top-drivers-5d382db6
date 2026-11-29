@@ -1173,13 +1173,27 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     const bldgGeo = trackGeo(new THREE.BoxGeometry(1, 1, 1));
     const bldgMat = trackMat(
       new THREE.MeshStandardMaterial({
-        color: track.archetype === 'Tokyo Loop' ? 0x1e293b : 0x334155,
+        color: track.archetype === 'Tokyo Loop' ? 0x84939d : 0x88919b,
         roughness: 0.5,
         metalness: 0.38,
       })
     );
 
-    const bldgCount = 72;
+    const facadeCanvas = document.createElement('canvas');
+    facadeCanvas.width = 128; facadeCanvas.height = 256;
+    const facadeCtx = facadeCanvas.getContext('2d');
+    if (facadeCtx) {
+      facadeCtx.fillStyle = '#8b9299'; facadeCtx.fillRect(0, 0, 128, 256);
+      for (let row = 0; row < 16; row++) for (let col = 0; col < 8; col++) {
+        facadeCtx.fillStyle = (row * 7 + col * 3) % 5 === 0 ? '#ead7a0' : '#384b58';
+        facadeCtx.fillRect(col * 16 + 3, row * 16 + 3, 10, 11);
+      }
+    }
+    const facadeTexture = trackTex(new THREE.CanvasTexture(facadeCanvas));
+    facadeTexture.colorSpace = THREE.SRGBColorSpace;
+    facadeTexture.anisotropy = 4;
+    bldgMat.map = facadeTexture;
+    const bldgCount = 64;
     const buildings = new THREE.InstancedMesh(bldgGeo, bldgMat, bldgCount);
     const roofStrips = new THREE.InstancedMesh(bldgGeo, windowGlowMat, bldgCount);
     const midStrips = new THREE.InstancedMesh(bldgGeo, windowGlowMat, bldgCount);
@@ -1190,14 +1204,14 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     while (placed < bldgCount && attempts < 600) {
       attempts++;
       const angle = rand() * Math.PI * 2;
-      const radius = 24 + rand() * 125;
+      const radius = 65 + rand() * 130;
       const bx = overviewCenter.x + Math.cos(angle) * radius;
       const bz = overviewCenter.z + Math.sin(angle) * radius;
 
       let tooClose = false;
-      for (let s = 0; s < samples.length; s += 6) {
+      for (let s = 0; s < samples.length; s += 2) {
         const sp = samples[s].position;
-        if ((bx - sp.x) ** 2 + (bz - sp.z) ** 2 < 15.5 * 15.5) {
+        if ((bx - sp.x) ** 2 + (bz - sp.z) ** 2 < 65 * 65) {
           tooClose = true;
           break;
         }

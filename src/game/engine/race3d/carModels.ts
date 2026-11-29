@@ -76,7 +76,7 @@ function createYouBadgeTexture(): THREE.CanvasTexture {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#F8FAFC';
-    ctx.fillText('YOU', 98, dotY + 2);
+    ctx.fillText('TY', 98, dotY + 2);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -190,6 +190,21 @@ export function createCarModel3D(
   if (!safeColor.startsWith('#')) safeColor = isPlayer ? '#F59E0B' : '#38BDF8';
 
   // Automotive clearcoat metallic paint
+  const detailCanvas = document.createElement('canvas');
+  detailCanvas.width = detailCanvas.height = 128;
+  const detailCtx = detailCanvas.getContext('2d');
+  if (detailCtx) {
+    detailCtx.fillStyle = '#b0b0b0';
+    detailCtx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 1800; i++) {
+      const shade = 145 + (i * 31 % 70);
+      detailCtx.fillStyle = `rgb(${shade},${shade},${shade})`;
+      detailCtx.fillRect(i * 37 % 128, i * 61 % 128, 1, 1);
+    }
+  }
+  const paintDetail = trackTex(new THREE.CanvasTexture(detailCanvas));
+  paintDetail.wrapS = paintDetail.wrapT = THREE.RepeatWrapping;
+  paintDetail.repeat.set(4, 4);
   const paintMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(safeColor),
@@ -197,6 +212,9 @@ export function createCarModel3D(
       metalness: 0.56,
       clearcoat: 0.92,
       clearcoatRoughness: 0.12,
+      roughnessMap: paintDetail,
+      bumpMap: paintDetail,
+      bumpScale: 0.002,
     })
   );
 
@@ -249,6 +267,24 @@ export function createCarModel3D(
       metalness: 0.04,
     })
   );
+  const treadCanvas = document.createElement('canvas');
+  treadCanvas.width = treadCanvas.height = 128;
+  const treadCtx = treadCanvas.getContext('2d');
+  if (treadCtx) {
+    treadCtx.fillStyle = '#999999';
+    treadCtx.fillRect(0, 0, 128, 128);
+    treadCtx.strokeStyle = '#303030';
+    treadCtx.lineWidth = 4;
+    for (let y = -16; y < 144; y += 16) {
+      treadCtx.beginPath(); treadCtx.moveTo(0, y); treadCtx.lineTo(64, y + 12);
+      treadCtx.lineTo(128, y); treadCtx.stroke();
+    }
+  }
+  const tread = trackTex(new THREE.CanvasTexture(treadCanvas));
+  tread.wrapS = tread.wrapT = THREE.RepeatWrapping;
+  tread.repeat.set(8, 1);
+  tireMat.bumpMap = tread;
+  tireMat.bumpScale = 0.018;
 
   const headlightMat = trackMat(
     new THREE.MeshBasicMaterial({
@@ -338,6 +374,11 @@ export function createCarModel3D(
   };
 
   // Dark aero undertray + side rocker skirts
+  for (const side of [-1, 1]) {
+    // Fine door seams and flush handles on both sides.
+    addBox(0.012, 0.36, 0.016, side * (bodyW * 0.5 + 0.025), bodyBaseY + 0.44, -0.25, trimMat);
+    addBox(0.025, 0.035, 0.19, side * (bodyW * 0.5 + 0.03), bodyBaseY + 0.61, -0.48, chromeMat);
+  }
   addBox(bodyW * 0.96, 0.14, bodyLen * 0.96, 0, bodyBaseY + 0.07, 0, trimMat);
 
   // Sculpted lower + upper silhouette per BodyType
