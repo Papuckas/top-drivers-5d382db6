@@ -68,22 +68,49 @@
 }
 
 /* Compact 3D race overlays on short mobile landscape viewports */
-@media (max-height: 500px) {
-  .race-hud-card {
-    width: auto !important;
+@media (orientation: landscape) and (max-height: 540px) {
+  .race-match-topbar {
+    padding: 0.25rem max(0.5rem, env(safe-area-inset-right)) 0.25rem
+      max(0.5rem, env(safe-area-inset-left)) !important;
   }
-  .race-hud-card-body {
-    padding: 0.3rem !important;
-    gap: 0.2rem !important;
+  .race-hud-top-left {
+    top: 0.25rem !important;
+    left: max(0.35rem, env(safe-area-inset-left)) !important;
+    max-width: 44vw !important;
   }
-  .race-hud-thumb {
-    width: 3rem !important;
-  }
-  .race-hud-specs {
-    padding-top: 0.2rem !important;
+  .race-hud-top-right {
+    top: 0.25rem !important;
+    right: max(0.35rem, env(safe-area-inset-right)) !important;
   }
   .race-top-pill {
-    padding: 0.25rem 0.5rem !important;
+    padding: 0.2rem 0.45rem !important;
+  }
+  .race-top-pill h3 {
+    font-size: 0.875rem !important;
+  }
+  .race-bottom-dock-wrap {
+    bottom: max(0.25rem, env(safe-area-inset-bottom)) !important;
+    left: max(0.35rem, env(safe-area-inset-left)) !important;
+    right: max(0.35rem, env(safe-area-inset-right)) !important;
+  }
+  .race-bottom-dock {
+    display: grid !important;
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  }
+  .race-bottom-dock > .race-dock-panel {
+    grid-column: span 4 / span 4 !important;
+    padding: 0.3rem 0.5rem !important;
+    gap: 0.25rem !important;
+    border-top-width: 0 !important;
+  }
+  .race-bottom-dock > .race-dock-panel + .race-dock-panel {
+    border-left: 1px solid rgba(255, 255, 255, 0.1) !important;
+  }
+  .race-hud-thumb {
+    display: none !important;
+  }
+  .race-hud-secondary {
+    display: none !important;
   }
 }
 
