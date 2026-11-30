@@ -138,7 +138,7 @@ function sampleSlalomCourse(
     const slipAngle = 0.56 * swing;
     yaw = -laneSign * (baseTurn + slipAngle);
     outFwd.set(Math.sin(yaw), 0, Math.cos(yaw)).normalize();
-    outState.curv = laneSign * 0.21;
+    outState.curv = -laneSign * 0.24;
     outState.handbrake = true;
   } else {
     const u = (p - pTurnEnd) / (1 - pTurnEnd);
@@ -151,7 +151,7 @@ function sampleSlalomCourse(
     const dxDs = Math.cos(phase) * k * amp * ramp;
     yaw = Math.atan2(dxDs, -1);
     outFwd.set(Math.sin(yaw), 0, Math.cos(yaw)).normalize();
-    outState.curv = Math.sin(phase) * k * k * amp * ramp;
+    outState.curv = -Math.sin(phase) * k * k * amp * ramp;
     outState.handbrake = false;
   }
 
@@ -634,8 +634,8 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
         aiCar.setBraking(aBraking || (state.tNorm > 0.96 && state.aSpeedMs > 1));
 
         // Front wheel steering & exhaust boost flash on hard acceleration
-        playerCar.setSteering?.(-pCurv3d * 4.5);
-        aiCar.setSteering?.(-aCurv3d * 4.5);
+        playerCar.setSteering?.(pCurv3d * 4.5);
+        aiCar.setSteering?.(aCurv3d * 4.5);
         playerCar.setBoostFlash?.(
           state.isPlaying && !pReachedFinish && state.pLongG > 0.52 && state.pSpeedMs > 6,
         );
