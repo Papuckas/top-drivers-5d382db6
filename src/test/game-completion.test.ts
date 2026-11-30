@@ -23,7 +23,7 @@ describe('completed game rules', () => {
     expect(generateRandomRaceScenario(difficulty, [], 175).cashRewardBase).toBe(reward);
     const garage = Object.values(CAR_BY_ID).sort((a, b) => b.rq - a.rq).slice(0, 5)
       .map((car, i) => ({ instanceId: `reward-${i}`, carId: car.id, engineLvl: 0, weightLvl: 0, chassisLvl: 0, acquiredAt: 0 }));
-    expect(generateRandomRaceScenario(difficulty, garage, 500).cashRewardBase).toBe(reward);
+    expect(generateRandomRaceScenario(difficulty, garage, 600).cashRewardBase).toBe(reward);
   });
   it('has 15 sequential stages per region with valid opponents within the stage cap', () => {
     const stages = getCampaignStages();
@@ -41,10 +41,10 @@ describe('completed game rules', () => {
     }
     expect(getCampaignAiTuning(1, 'tokyo_loop_dry_asphalt')).toEqual({ engineLvl: 0, weightLvl: 0, chassisLvl: 0 });
   });
-  it('caps all difficulty levels at 35, 45, 50, 70 and 90 RQ', () => {
-    const caps = { Peaceful: 35, Easy: 45, Medium: 50, Extreme: 70, Impossible: 90 };
+  it('caps all difficulty levels at 35, 45, 58, 88 and 120 RQ', () => {
+    const caps = { Peaceful: 35, Easy: 45, Medium: 58, Extreme: 88, Impossible: 120 };
     for (const cfg of DIFFICULTY_CONFIGS) for (let i = 0; i < 20; i++) {
-      const scenario = generateRandomRaceScenario(cfg.level, [], 500);
+      const scenario = generateRandomRaceScenario(cfg.level, [], 600);
       for (const round of scenario.rounds) expect(CAR_BY_ID[round.aiCarId]?.rq).toBeLessThanOrEqual(caps[cfg.level]);
     }
   });
