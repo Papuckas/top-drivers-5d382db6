@@ -1,25 +1,30 @@
-import React, { useMemo, useState } from 'react';
-import { Car, Library, PackageOpen, Search, SlidersHorizontal } from 'lucide-react';
-import { CarCard } from '../components/CarCard';
-import { CarDetailModal } from '../components/CarDetailModal';
-import { PackOpeningModal } from '../components/PackOpeningModal';
-import { BODY_TYPE_LABELS_SK, CAR_BY_ID, CAR_CATALOG, RARITY_ORDER } from '../data/cars';
-import { PACK_BY_ID } from '../data/campaign';
-import { useGame } from '../state/gameStore';
-import { BodyType, CarSpec, PlayerCar } from '../types/game';
-import { Button } from '@/components/ui/button';
-import { getCarSellValue } from '../data/cars';
+import React, { useMemo, useState } from "react";
+import { Car, Library, PackageOpen, Search, SlidersHorizontal } from "lucide-react";
+import { CarCard } from "../components/CarCard";
+import { CarDetailModal } from "../components/CarDetailModal";
+import { PackOpeningModal } from "../components/PackOpeningModal";
+import {
+  BODY_TYPE_LABELS_SK,
+  CAR_BY_ID,
+  CAR_CATALOG,
+  getCarSellValue,
+  RARITY_ORDER,
+} from "../data/cars";
+import { PACK_BY_ID } from "../data/campaign";
+import { useGame } from "../state/gameStore";
+import { BodyType, CarSpec, PlayerCar } from "../types/game";
+import { Button } from "@/components/ui/button";
 
 const BODY_FILTER_OPTIONS: BodyType[] = [
-  'Combi',
-  'SUV',
-  'Supercar',
-  'Sedan',
-  'Hatchback',
-  'Coupe',
-  'Rally',
-  'Pickup',
-  'Track',
+  "Combi",
+  "SUV",
+  "Supercar",
+  "Sedan",
+  "Hatchback",
+  "Coupe",
+  "Rally",
+  "Pickup",
+  "Track",
 ];
 
 const CATALOG_PAGE_SIZE = 60;
@@ -27,17 +32,16 @@ const CATALOG_PAGE_SIZE = 60;
 export const GaragePage: React.FC = () => {
   const { profile, openUnopenedPack, acceptParkingCar, sellParkingCar } = useGame();
   const [confirmParkingSale, setConfirmParkingSale] = useState<string | null>(null);
-
-  const [viewMode, setViewMode] = useState<'garage' | 'catalog' | 'parking'>('garage');
-  const [query, setQuery] = useState('');
-  const [rarityFilter, setRarityFilter] = useState('ALL');
-  const [bodyFilter, setBodyFilter] = useState('ALL');
-  const [driveFilter, setDriveFilter] = useState('ALL');
-  const [tyreFilter, setTyreFilter] = useState('ALL');
-  const [clearanceFilter, setClearanceFilter] = useState('ALL');
-  const [countryFilter, setCountryFilter] = useState('ALL');
-  const [decadeFilter, setDecadeFilter] = useState('ALL');
-  const [sortBy, setSortBy] = useState<'rq' | 'speed' | 'accel' | 'handling' | 'weight'>('rq');
+  const [viewMode, setViewMode] = useState<"garage" | "catalog" | "parking">("garage");
+  const [query, setQuery] = useState("");
+  const [rarityFilter, setRarityFilter] = useState("ALL");
+  const [bodyFilter, setBodyFilter] = useState("ALL");
+  const [driveFilter, setDriveFilter] = useState("ALL");
+  const [tyreFilter, setTyreFilter] = useState("ALL");
+  const [clearanceFilter, setClearanceFilter] = useState("ALL");
+  const [countryFilter, setCountryFilter] = useState("ALL");
+  const [decadeFilter, setDecadeFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState<"rq" | "speed" | "accel" | "handling" | "weight">("rq");
   const [catalogLimit, setCatalogLimit] = useState(CATALOG_PAGE_SIZE);
   const [selectedCar, setSelectedCar] = useState<PlayerCar | null>(null);
   const [selectedCatalogCar, setSelectedCatalogCar] = useState<CarSpec | null>(null);
@@ -48,7 +52,7 @@ export const GaragePage: React.FC = () => {
     if (!res) return;
     const packMeta = PACK_BY_ID[res.packId];
     setOpenedPack({
-      name: packMeta?.name ?? 'Balíček kariet',
+      name: packMeta?.name ?? "Balíček kariet",
       cards: res.cars,
     });
   };
@@ -63,7 +67,7 @@ export const GaragePage: React.FC = () => {
 
   const countries = useMemo(() => {
     const sourceSpecs =
-      viewMode === 'garage'
+      viewMode === "garage"
         ? profile.garage.map((g) => CAR_BY_ID[g.carId]).filter((c): c is CarSpec => Boolean(c))
         : CAR_CATALOG;
     return Array.from(new Set(sourceSpecs.map((c) => c.country).filter(Boolean))).sort();
@@ -72,17 +76,17 @@ export const GaragePage: React.FC = () => {
   const matchesSpecFilters = (spec: CarSpec, q: string): boolean => {
     if (
       q &&
-      !`${spec.make} ${spec.model} ${spec.tags.join(' ')} ${spec.country}`.toLowerCase().includes(q)
+      !`${spec.make} ${spec.model} ${spec.tags.join(" ")} ${spec.country}`.toLowerCase().includes(q)
     ) {
       return false;
     }
-    if (rarityFilter !== 'ALL' && spec.rarity !== rarityFilter) return false;
-    if (bodyFilter !== 'ALL' && spec.bodyType !== bodyFilter) return false;
-    if (driveFilter !== 'ALL' && spec.driveType !== driveFilter) return false;
-    if (tyreFilter !== 'ALL' && spec.tyreType !== tyreFilter) return false;
-    if (clearanceFilter !== 'ALL' && spec.groundClearance !== clearanceFilter) return false;
-    if (countryFilter !== 'ALL' && spec.country !== countryFilter) return false;
-    if (decadeFilter !== 'ALL') {
+    if (rarityFilter !== "ALL" && spec.rarity !== rarityFilter) return false;
+    if (bodyFilter !== "ALL" && spec.bodyType !== bodyFilter) return false;
+    if (driveFilter !== "ALL" && spec.driveType !== driveFilter) return false;
+    if (tyreFilter !== "ALL" && spec.tyreType !== tyreFilter) return false;
+    if (clearanceFilter !== "ALL" && spec.groundClearance !== clearanceFilter) return false;
+    if (countryFilter !== "ALL" && spec.country !== countryFilter) return false;
+    if (decadeFilter !== "ALL") {
       const dec = Math.floor(spec.year / 10) * 10;
       if (`${dec}` !== decadeFilter) return false;
     }
@@ -90,16 +94,16 @@ export const GaragePage: React.FC = () => {
   };
 
   const sortSpecs = (sa: CarSpec, sb: CarSpec): number => {
-    if (sortBy === 'rq') return sb.rq - sa.rq;
-    if (sortBy === 'speed') return sb.topSpeedMph - sa.topSpeedMph;
-    if (sortBy === 'accel') return sa.accel0to60 - sb.accel0to60;
-    if (sortBy === 'handling') return sb.handling - sa.handling;
+    if (sortBy === "rq") return sb.rq - sa.rq;
+    if (sortBy === "speed") return sb.topSpeedMph - sa.topSpeedMph;
+    if (sortBy === "accel") return sa.accel0to60 - sb.accel0to60;
+    if (sortBy === "handling") return sb.handling - sa.handling;
     return sa.weightLbs - sb.weightLbs;
   };
 
   const filteredGarageCars = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (viewMode === 'parking' ? profile.parking : profile.garage)
+    return (viewMode === "parking" ? profile.parking : profile.garage)
       .filter((item) => {
         const spec = CAR_BY_ID[item.carId];
         return spec ? matchesSpecFilters(spec, q) : false;
@@ -127,7 +131,7 @@ export const GaragePage: React.FC = () => {
   ]);
 
   const filteredCatalogCars = useMemo(() => {
-    if (viewMode !== 'catalog') return [];
+    if (viewMode !== "catalog") return [];
     const q = query.trim().toLowerCase();
     return CAR_CATALOG.filter((spec) => matchesSpecFilters(spec, q)).sort(sortSpecs);
   }, [
@@ -146,82 +150,93 @@ export const GaragePage: React.FC = () => {
   ]);
 
   const resetFilters = () => {
-    setQuery('');
-    setRarityFilter('ALL');
-    setBodyFilter('ALL');
-    setDriveFilter('ALL');
-    setTyreFilter('ALL');
-    setClearanceFilter('ALL');
-    setCountryFilter('ALL');
-    setDecadeFilter('ALL');
+    setQuery("");
+    setRarityFilter("ALL");
+    setBodyFilter("ALL");
+    setDriveFilter("ALL");
+    setTyreFilter("ALL");
+    setClearanceFilter("ALL");
+    setCountryFilter("ALL");
+    setDecadeFilter("ALL");
     setCatalogLimit(CATALOG_PAGE_SIZE);
   };
 
   const visibleCatalogCars = filteredCatalogCars.slice(0, catalogLimit);
-  const activeCount = viewMode !== 'catalog' ? filteredGarageCars.length : filteredCatalogCars.length;
+  const activeCount =
+    viewMode !== "catalog" ? filteredGarageCars.length : filteredCatalogCars.length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-slate-800">
+      <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-white/10">
         <div>
-          <div className="text-xs text-slate-400">
-            {viewMode === 'garage'
-              ? 'Katalóg vlastnených vozidiel a lineárny tuning'
-              : `Kompletný herný katalóg · Vlastníš ${ownedCountByCarId.size} z ${CAR_CATALOG.length} modelov`}
+          <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-amber-400 font-semibold">
+            {viewMode === "garage"
+              ? "Paddock garáž · Lineárny tuning a správa áut"
+              : viewMode === "parking"
+                ? "Čakáreň vozidiel z balíčkov a odmien"
+                : `Kompletný herný katalóg · Vlastníš ${ownedCountByCarId.size} z ${CAR_CATALOG.length} modelov`}
           </div>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-white">
-            {viewMode === 'garage'
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold uppercase text-white mt-0.5">
+            {viewMode === "garage"
               ? `Moja garáž (${profile.garage.length})`
-              : viewMode === 'parking' ? `Parkovisko (${profile.parking.length})` : `Katalóg vozidiel (${CAR_CATALOG.length})`}
+              : viewMode === "parking"
+                ? `Parkovisko (${profile.parking.length})`
+                : `Katalóg vozidiel (${CAR_CATALOG.length})`}
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4">
-          {/* Mode Toggle */}
-          <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#141922] border border-slate-800">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex items-center gap-1 p-1 rounded-sm bg-[#0E131B] border border-white/10">
             <button
               type="button"
-              onClick={() => setViewMode('garage')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                viewMode === 'garage'
-                  ? 'bg-amber-500 text-slate-950'
-                  : 'text-slate-300 hover:text-white'
+              onClick={() => setViewMode("garage")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
+                viewMode === "garage"
+                  ? "bg-amber-500 text-slate-950"
+                  : "text-slate-300 hover:text-white"
               }`}
             >
               <Car className="w-3.5 h-3.5" />
               Moja garáž ({profile.garage.length})
             </button>
-            <Button variant={viewMode === 'parking' ? 'default' : 'ghost'} size="sm" onClick={() => setViewMode('parking')}><Car />Parkovisko ({profile.parking.length})</Button>
+            <Button
+              variant={viewMode === "parking" ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setViewMode("parking")}
+            >
+              <Car />
+              Parkovisko ({profile.parking.length})
+            </Button>
             <button
               type="button"
               onClick={() => {
-                setViewMode('catalog');
+                setViewMode("catalog");
                 setCatalogLimit(CATALOG_PAGE_SIZE);
               }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                viewMode === 'catalog'
-                  ? 'bg-amber-500 text-slate-950'
-                  : 'text-slate-300 hover:text-white'
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
+                viewMode === "catalog"
+                  ? "bg-amber-500 text-slate-950"
+                  : "text-slate-300 hover:text-white"
               }`}
             >
               <Library className="w-3.5 h-3.5" />
-              Všetky autá v hre ({CAR_CATALOG.length})
+              Všetky autá ({CAR_CATALOG.length})
             </button>
           </div>
 
-          <div className="font-mono text-sm text-slate-300 tabular-nums">
-            Cash na tuning:{' '}
-            <strong className="text-amber-400">${profile.cash.toLocaleString('sk-SK')}</strong>
+          <div className="font-mono text-xs text-slate-300 border border-white/10 bg-[#0E131B] px-3 py-2 rounded-sm tabular-nums">
+            Cash na tuning:{" "}
+            <strong className="text-amber-400">${profile.cash.toLocaleString("sk-SK")}</strong>
           </div>
         </div>
       </div>
 
       {/* Unopened Packs Banner */}
-      {(profile.unopenedPacks?.length ?? 0) > 0 && (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-3">
+      {profile.unopenedPacks.length > 0 && (
+        <div className="rounded-lg border border-amber-500/40 bg-[#15140E] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-amber-300">
+            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider font-bold text-amber-300">
               <PackageOpen className="w-4 h-4" />
               <span>Neotvorené balíčky ({profile.unopenedPacks.length})</span>
             </div>
@@ -229,7 +244,7 @@ export const GaragePage: React.FC = () => {
               Každý balíček obsahuje 5 kariet s rastúcim RQ.
             </span>
           </div>
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2">
             {profile.unopenedPacks.map((packId, idx) => {
               const pack = PACK_BY_ID[packId];
               return (
@@ -237,7 +252,7 @@ export const GaragePage: React.FC = () => {
                   key={`${packId}-${idx}`}
                   type="button"
                   onClick={() => handleOpenUnopenedPack(idx)}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
                 >
                   <PackageOpen className="w-3.5 h-3.5" />
                   Otvoriť {pack?.name ?? packId}
@@ -249,7 +264,7 @@ export const GaragePage: React.FC = () => {
       )}
 
       {/* Filter & Sort Toolbar */}
-      <div className="rounded-xl border border-slate-800 bg-[#141922] p-4 space-y-3">
+      <div className="rounded-lg border border-white/10 bg-[#0E131B] p-3.5 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -261,17 +276,16 @@ export const GaragePage: React.FC = () => {
                 setCatalogLimit(CATALOG_PAGE_SIZE);
               }}
               placeholder="Hľadať značku, model, krajinu alebo tag (napr. 90s JDM)..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-700 bg-[#0E1219] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+              className="w-full pl-9 pr-3 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
             />
           </div>
-
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="w-4 h-4 text-slate-400" />
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
               aria-label="Triediť vozidlá"
-              className="px-3 py-2 rounded-lg border border-slate-700 bg-[#0E1219] text-xs text-slate-200"
+              className="px-3 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
             >
               <option value="rq">Triediť: RQ (najvyššie)</option>
               <option value="speed">Triediť: Max rýchlosť (km/h)</option>
@@ -282,7 +296,7 @@ export const GaragePage: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
           <select
             value={rarityFilter}
             onChange={(e) => {
@@ -290,7 +304,7 @@ export const GaragePage: React.FC = () => {
               setCatalogLimit(CATALOG_PAGE_SIZE);
             }}
             aria-label="Rarita"
-            className="px-2.5 py-2 rounded-lg border border-slate-700 bg-[#0E1219] text-xs text-slate-200"
+            className="px-2.5 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
           >
             <option value="ALL">Rarita: Všetky</option>
             {RARITY_ORDER.map((r) => (
@@ -307,7 +321,7 @@ export const GaragePage: React.FC = () => {
               setCatalogLimit(CATALOG_PAGE_SIZE);
             }}
             aria-label="Karoséria"
-            className="px-2.5 py-2 rounded-lg border border-slate-700 bg-[#0E1219] text-xs text-slate-200"
+            className="px-2.5 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
           >
             <option value="ALL">Karoséria: Všetky</option>
             {BODY_FILTER_OPTIONS.map((b) => (
@@ -324,7 +338,7 @@ export const GaragePage: React.FC = () => {
               setCatalogLimit(CATALOG_PAGE_SIZE);
             }}
             aria-label="Pohon"
-            className="px-2.5 py-2 rounded-lg border border-slate-700 bg-[#0E1219] text-xs text-slate-200"
+            className="px-2.5 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
           >
             <option value="ALL">Pohon: Všetky</option>
             <option value="FWD">FWD (Predný)</option>
@@ -339,7 +353,7 @@ export const GaragePage: React.FC = () => {
               setCatalogLimit(CATALOG_PAGE_SIZE);
             }}
             aria-label="Pneumatiky"
-            className="px-2.5 py-2 rounded-lg border border-slate-700 bg-[#0E1219] text-xs text-slate-200"
+            className="px-2.5 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
           >
             <option value="ALL">Pneu: Všetky</option>
             <option value="Slick">Slick</option>
@@ -356,7 +370,7 @@ export const GaragePage: React.FC = () => {
               setCatalogLimit(CATALOG_PAGE_SIZE);
             }}
             aria-label="Svetlá výška"
-            className="px-2.5 py-2 rounded-lg border border-slate-700 bg-[#0E1219] text-xs text-slate-200"
+            className="px-2.5 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
           >
             <option value="ALL">Výška: Všetky</option>
             <option value="Low">Low (Nízka)</option>
@@ -371,7 +385,7 @@ export const GaragePage: React.FC = () => {
               setCatalogLimit(CATALOG_PAGE_SIZE);
             }}
             aria-label="Krajina"
-            className="px-2.5 py-2 rounded-lg border border-slate-700 bg-[#0E1219] text-xs text-slate-200"
+            className="px-2.5 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
           >
             <option value="ALL">Krajina: Všetky</option>
             {countries.map((c) => (
@@ -388,7 +402,7 @@ export const GaragePage: React.FC = () => {
               setCatalogLimit(CATALOG_PAGE_SIZE);
             }}
             aria-label="Dekáda"
-            className="px-2.5 py-2 rounded-lg border border-slate-700 bg-[#0E1219] text-xs text-slate-200"
+            className="px-2.5 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
           >
             <option value="ALL">Dekáda: Všetky</option>
             <option value="1960">1960s</option>
@@ -403,7 +417,7 @@ export const GaragePage: React.FC = () => {
           <button
             type="button"
             onClick={resetFilters}
-            className="px-3 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition-colors cursor-pointer"
+            className="px-3 py-2 rounded-sm border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
           >
             Resetovať filtre
           </button>
@@ -412,50 +426,67 @@ export const GaragePage: React.FC = () => {
 
       {/* Cards Grid */}
       {activeCount === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-[#141922] p-10 text-center space-y-2">
-          <div className="font-display text-2xl font-bold text-white">
+        <div className="rounded-lg border border-white/10 bg-[#0E131B] p-10 text-center space-y-2">
+          <div className="font-display text-2xl font-bold uppercase text-white">
             Žiadne vozidlá nezodpovedajú filtrom
           </div>
           <p className="text-sm text-slate-400">
             Skús upraviť kritériá filtrovania alebo otvor nový balíček v Obchode.
           </p>
         </div>
-      ) : viewMode !== 'catalog' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      ) : viewMode !== "catalog" ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
           {filteredGarageCars.map((item) => {
             const spec = CAR_BY_ID[item.carId];
             if (!spec) return null;
             return (
               <div key={item.instanceId} className="space-y-2">
-              <CarCard
-                key={item.instanceId}
-                car={spec}
-                tuning={item}
-                settings={profile.settings}
-                actionLabel={viewMode === 'parking' ? 'Detail auta' : 'Detail & Tuning'}
-                onClick={() => viewMode === 'parking' ? setSelectedCatalogCar(spec) : setSelectedCar(item)}
-              />
-              {viewMode === 'parking' && <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => acceptParkingCar(item.instanceId)}><Car />Do garáže</Button>
-                <Button size="sm" variant={confirmParkingSale === item.instanceId ? 'destructive' : 'secondary'} onClick={() => {
-                  if (confirmParkingSale !== item.instanceId) { setConfirmParkingSale(item.instanceId); return; }
-                  sellParkingCar(item.instanceId); setConfirmParkingSale(null);
-                }}>{confirmParkingSale === item.instanceId ? 'Potvrdiť predaj' : `Predať +$${getCarSellValue(spec, item).toLocaleString('sk-SK')}`}</Button>
-              </div>}
+                <CarCard
+                  car={spec}
+                  tuning={item}
+                  settings={profile.settings}
+                  actionLabel={viewMode === "parking" ? "Detail auta" : "Detail & Tuning"}
+                  onClick={() =>
+                    viewMode === "parking" ? setSelectedCatalogCar(spec) : setSelectedCar(item)
+                  }
+                />
+                {viewMode === "parking" && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" onClick={() => acceptParkingCar(item.instanceId)}>
+                      <Car />
+                      Do garáže
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={confirmParkingSale === item.instanceId ? "destructive" : "secondary"}
+                      onClick={() => {
+                        if (confirmParkingSale !== item.instanceId) {
+                          setConfirmParkingSale(item.instanceId);
+                          return;
+                        }
+                        sellParkingCar(item.instanceId);
+                        setConfirmParkingSale(null);
+                      }}
+                    >
+                      {confirmParkingSale === item.instanceId
+                        ? "Potvrdiť predaj"
+                        : `Predať +$${getCarSellValue(spec, item).toLocaleString("sk-SK")}`}
+                    </Button>
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
       ) : (
         <div className="space-y-5">
-          <div className="flex items-center justify-between text-xs text-slate-400 tabular-nums">
+          <div className="flex items-center justify-between font-mono text-xs text-slate-400 tabular-nums">
             <span>
-              Nájdených <strong className="text-white">{filteredCatalogCars.length}</strong> vozidiel
-              v katalógu (zobrazených {visibleCatalogCars.length})
+              Nájdených <strong className="text-white">{filteredCatalogCars.length}</strong>{" "}
+              vozidiel v katalógu (zobrazených {visibleCatalogCars.length})
             </span>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
             {visibleCatalogCars.map((spec) => {
               const ownedQty = ownedCountByCarId.get(spec.id) ?? 0;
               return (
@@ -464,26 +495,30 @@ export const GaragePage: React.FC = () => {
                   car={spec}
                   settings={profile.settings}
                   selected={ownedQty > 0}
-                  actionLabel={ownedQty > 0 ? `Vlastníš (${ownedQty}×)` : 'Katalóg · Detail'}
+                  actionLabel={ownedQty > 0 ? `Vlastníš (${ownedQty}×)` : "Katalóg · Detail"}
                   onClick={() => setSelectedCatalogCar(spec)}
                 />
               );
             })}
           </div>
-
           {visibleCatalogCars.length < filteredCatalogCars.length && (
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setCatalogLimit((prev) => prev + CATALOG_PAGE_SIZE)}
-                className="px-5 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
+                className="px-5 py-2.5 rounded-sm bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
               >
-                Zobraziť ďalších {Math.min(CATALOG_PAGE_SIZE, filteredCatalogCars.length - visibleCatalogCars.length)} áut
+                Zobraziť ďalších{" "}
+                {Math.min(
+                  CATALOG_PAGE_SIZE,
+                  filteredCatalogCars.length - visibleCatalogCars.length,
+                )}{" "}
+                áut
               </button>
               <button
                 type="button"
                 onClick={() => setCatalogLimit(filteredCatalogCars.length)}
-                className="px-4 py-2.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors cursor-pointer"
+                className="px-4 py-2.5 rounded-sm border border-white/15 bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
               >
                 Zobraziť všetky ({filteredCatalogCars.length})
               </button>
@@ -496,7 +531,10 @@ export const GaragePage: React.FC = () => {
         <CarDetailModal playerCar={selectedCar} onClose={() => setSelectedCar(null)} />
       )}
       {selectedCatalogCar && (
-        <CarDetailModal catalogCar={selectedCatalogCar} onClose={() => setSelectedCatalogCar(null)} />
+        <CarDetailModal
+          catalogCar={selectedCatalogCar}
+          onClose={() => setSelectedCatalogCar(null)}
+        />
       )}
       {openedPack && (
         <PackOpeningModal
