@@ -3,7 +3,7 @@ import { MatchSimulationResult, PlayerCar } from '../types/game';
 
 export const BASE_RQ_LIMIT = 175;
 export const RQ_PER_LEVEL = 15;
-export const MAX_RQ_LIMIT = 500;
+export const MAX_RQ_LIMIT = 600;
 
 export function xpRequiredForLevel(level: number): number {
   return 100 + Math.max(0, level - 1) * 45;

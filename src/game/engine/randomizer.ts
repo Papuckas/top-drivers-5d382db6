@@ -198,9 +198,9 @@ function rollRandomOpponentUpgradeBudget(difficulty: DifficultyLevel): number {
 export const AI_RQ_CAP: Record<DifficultyLevel, number> = {
   Peaceful: 35,
   Easy: 45,
-  Medium: 50,
-  Extreme: 70,
-  Impossible: 90,
+  Medium: 58,
+  Extreme: 88,
+  Impossible: 120,
 };
 
 export function generateRandomRaceScenario(
@@ -210,7 +210,7 @@ export function generateRandomRaceScenario(
 ): RaceScenario {
   const cfg = DIFFICULTY_CONFIGS.find((d) => d.level === difficulty) ?? DIFFICULTY_CONFIGS[2];
 
-  const rqLimit = Math.max(125, Math.min(500, playerRqLimit));
+  const rqLimit = Math.max(125, Math.min(600, playerRqLimit));
   const maxAvgForLimit = Math.floor(rqLimit / 5);
 
   // Compute player's top-5 average RQ capped cleanly under player's current RQ Limit
@@ -253,7 +253,7 @@ export function generateRandomRaceScenario(
   // 2. Select 5 opponent cars within fair RQ window bounded by player's RQ ceiling
   const minTargetRq = Math.max(10, Math.round(effectiveAvgRq + cfg.rqOffsetMin));
   const rawMaxTarget = Math.round(effectiveAvgRq + cfg.rqOffsetMax);
-  const hardCeilingRq = Math.min(100, maxAvgForLimit + (difficulty === 'Impossible' ? 14 : difficulty === 'Extreme' ? 8 : 4));
+  const hardCeilingRq = Math.min(120, maxAvgForLimit + (difficulty === 'Impossible' ? 18 : difficulty === 'Extreme' ? 10 : 5));
   const absoluteCap = AI_RQ_CAP[difficulty];
   const maxTargetRq = Math.min(
     absoluteCap,
