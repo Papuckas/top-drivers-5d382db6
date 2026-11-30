@@ -31,8 +31,8 @@ function suggestRarityFromRq(rq: number): RarityTier {
   if (rq <= 29) return 'Uncommon';
   if (rq <= 39) return 'Rare';
   if (rq <= 49) return 'Super Rare';
-  if (rq <= 64) return 'Ultra Rare';
-  if (rq <= 79) return 'Epic';
+  if (rq <= 69) return 'Ultra Rare';
+  if (rq <= 89) return 'Epic';
   return 'Legendary';
 }
 
