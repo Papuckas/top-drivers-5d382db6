@@ -19,7 +19,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { RARITY_COLORS } from "../data/cars";
+import { formatAccel0to100, formatSpeed, RARITY_COLORS } from "../data/cars";
 import { SURFACE_LABELS_SK } from "../data/tracks";
 import { soundEngine } from "../engine/audio";
 import { CarRig3D, createCarModel3D } from "../engine/race3d/carModels";
@@ -58,7 +58,11 @@ interface RaceCanvasProps {
   onRoundComplete?: () => void;
   onTallyUpdate?: (roundNumber: number, playerPts: number, aiPts: number) => void;
 }
-
+const CLEARANCE_SHORT: Record<string, string> = {
+  Low: "LOW",
+  Medium: "MED",
+  High: "HIGH",
+};
 const CAMERA_MODES: { id: CameraMode; label: string; icon: React.ReactNode }[] = [
   { id: "chase", label: "Za autom", icon: <Video className="w-3.5 h-3.5" /> },
   { id: "tv", label: "TV Kamera", icon: <Camera className="w-3.5 h-3.5" /> },
@@ -1360,273 +1364,285 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
         </div>
       </div>
 
-      {/* UNIFIED BOTTOM MOTORSPORT BROADCAST DOCK (Adapts to horizontal 3-column bar on landscape phones) */}
+     {/* UNIFIED BOTTOM MOTORSPORT BROADCAST DOCK (Garage Spec Cards + Live Telemetry) */}
       {!hudHidden && (
         <div className="race-bottom-dock-wrap absolute bottom-1.5 left-1.5 right-1.5 sm:bottom-3 sm:left-3 sm:right-3 z-20 pointer-events-none flex justify-center">
-          <div className="race-bottom-dock w-full max-w-[1260px] pointer-events-auto border border-white/12 bg-[#080B11]/90 shadow-2xl grid grid-cols-1 sm:grid-cols-12 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
-            {/* PLAYER TELEMETRY STRIP (TY - Cyan) */}
-            <div className="race-dock-panel sm:col-span-4 px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col justify-between gap-1">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="race-hud-thumb relative w-11 sm:w-16 lg:w-20 aspect-[16/10] bg-[#0D121B] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
-                  {round.playerCar.imageUrl && !playerImgFailed ? (
-                    <img
-                      src={round.playerCar.imageUrl}
-                      alt={`${round.playerCar.make} ${round.playerCar.model}`}
-                      referrerPolicy="no-referrer"
-                      onError={() => setPlayerImgFailed(true)}
-                      className="w-full h-full object-cover object-center"
-                    />
-                  ) : (
-                    <div className="w-full h-full p-0.5">
-                      <CarIllustration
-                        bodyType={round.playerCar.bodyType}
-                        accentColor={round.playerCar.accentColor}
-                      />
-                    </div>
-                  )}
-                </div>
+          <div className="race-bottom-dock w-full max-w-[1360px] pointer-events-auto border border-white/12 bg-[#080B11]/92 shadow-2xl grid grid-cols-1 sm:grid-cols-12 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
+            {[
+              {
+                key: "player" as const,
+                badge: "TY",
+                badgeCls: "bg-sky-400 text-slate-950",
+                timeCls: "text-sky-300",
+                barCls:
+                  round.playerDnf && playerProg >= round.playerDnfAtProgress - 0.01
+                    ? "bg-rose-500"
+                    : "bg-sky-400",
+                car: round.playerCar,
+                stats: round.playerStats,
+                prog: playerProg,
+                isFinished: finished || telemetry.playerFinished,
+                dnf: round.playerDnf,
+                timeSec: round.playerTime,
+                speedKmh: telemetry.playerSpeedKmh,
+                latG: telemetry.playerG,
+                absActive: telemetry.absActive,
+                espActive: telemetry.espActive,
+                imgFailed: playerImgFailed,
+                onImgError: () => setPlayerImgFailed(true),
+              },
+              {
+                key: "ai" as const,
+                badge: "SÚPER",
+                badgeCls: "bg-amber-400 text-slate-950",
+                timeCls: "text-amber-300",
+                barCls:
+                  round.aiDnf && aiProg >= round.aiDnfAtProgress - 0.01
+                    ? "bg-rose-500"
+                    : "bg-amber-400",
+                car: round.aiCar,
+                stats: round.aiStats,
+                prog: aiProg,
+                isFinished: finished || telemetry.aiFinished,
+                dnf: round.aiDnf,
+                timeSec: round.aiTime,
+                speedKmh: telemetry.aiSpeedKmh,
+                latG: telemetry.aiG,
+                absActive: telemetry.aiAbsActive,
+                espActive: telemetry.aiEspActive,
+                imgFailed: aiImgFailed,
+                onImgError: () => setAiImgFailed(true),
+              },
+            ].map((side, sideIdx) => {
+              const tier = RARITY_COLORS[side.car.rarity];
+              const driveLabel = side.car.driveType === "4WD" ? "4x4" : side.car.driveType;
+              const clearanceLabel =
+                CLEARANCE_SHORT[side.car.groundClearance] ?? side.car.groundClearance.toUpperCase();
+              const isUpgraded = side.stats.totalUpgrades > 0;
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1 text-[10px]">
-                    <div className="flex items-center gap-1 min-w-0">
-                      <span className="px-1 py-px bg-sky-400 text-slate-950 font-mono font-bold tracking-wider">
-                        TY
-                      </span>
-                      <span
-                        className={`font-mono font-semibold ${RARITY_COLORS[round.playerCar.rarity].text}`}
-                      >
-                        RQ {round.playerCar.rq}
-                      </span>
-                      <span className="text-slate-400 truncate hidden lg:inline">
-                        {round.playerCar.make}
-                      </span>
-                    </div>
-                    <span className="font-mono font-bold text-sky-300 tabular-nums shrink-0">
-                      {finished || telemetry.playerFinished
-                        ? round.playerDnf
-                          ? "DNF"
-                          : `${round.playerTime.toFixed(2)}s`
-                        : `${Math.round(playerProg * 100)}%`}
-                    </span>
-                  </div>
-
-                  <div className="flex items-baseline justify-between gap-2 mt-0.5 tabular-nums">
-                    <div className="font-display text-xs sm:text-sm lg:text-base font-bold text-white truncate leading-tight">
-                      {round.playerCar.model}
-                    </div>
-                    <div className="flex items-baseline gap-1.5 shrink-0">
-                      <span className="font-mono text-xs sm:text-sm font-bold text-white leading-none">
-                        {telemetry.playerSpeedKmh}
-                        <span className="text-[9px] text-slate-400 font-normal ml-0.5">km/h</span>
-                      </span>
-                      <span className="race-hud-secondary hidden lg:inline-flex items-center gap-0.5 font-mono text-[10px] text-amber-300">
-                        <Gauge className="w-3 h-3" />
-                        {telemetry.playerG.toFixed(2)}G
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="race-hud-secondary hidden lg:flex items-center justify-end gap-1 mt-0.5 text-[9px] font-mono">
-                    <span
-                      className={`px-1 py-px border ${
-                        !round.playerCar.hasAbs
-                          ? "border-white/5 text-slate-600"
-                          : telemetry.absActive
-                            ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
-                            : "border-white/15 text-slate-400"
-                      }`}
-                    >
-                      ABS
-                    </span>
-                    <span
-                      className={`px-1 py-px border ${
-                        !round.playerCar.hasTc
-                          ? "border-white/5 text-slate-600"
-                          : telemetry.espActive
-                            ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
-                            : "border-white/15 text-slate-400"
-                      }`}
-                    >
-                      ESP
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="h-1 bg-white/10 overflow-hidden">
+              const cardNode = (
                 <div
-                  className={`h-full transition-none ${
-                    round.playerDnf && playerProg >= round.playerDnfAtProgress - 0.01
-                      ? "bg-rose-500"
-                      : "bg-sky-400"
-                  }`}
-                  style={{ width: `${Math.round(playerProg * 100)}%` }}
-                />
-              </div>
-            </div>
+                  key={side.key}
+                  className="race-dock-panel race-dock-car relative sm:col-span-5 px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col justify-between gap-1.5"
+                >
+                  <div
+                    className="absolute inset-x-0 top-0 h-0.5"
+                    style={{ backgroundColor: tier.barHex }}
+                  />
 
-            {/* CENTER LIVE SPLIT / FINISH ACTION BAR */}
-            <div className="race-dock-panel sm:col-span-4 px-2 py-1 sm:px-3 sm:py-2 flex items-center justify-between sm:justify-center gap-2 bg-[#0C1018]/95">
-              {finished ? (
-                <div className="w-full flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 font-mono text-[11px] sm:text-xs font-bold tabular-nums truncate">
-                      {round.winner === "player" ? (
-                        <span className="text-emerald-400">VÝHRA · +{round.playerPoints} b</span>
-                      ) : round.winner === "ai" ? (
-                        <span className="text-rose-400">PREHRA · +{round.aiPoints} b</span>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="race-hud-thumb relative w-12 sm:w-16 lg:w-22 aspect-[16/10] bg-[#0D121B] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
+                      {side.car.imageUrl && !side.imgFailed ? (
+                        <img
+                          src={side.car.imageUrl}
+                          alt={`${side.car.make} ${side.car.model}`}
+                          referrerPolicy="no-referrer"
+                          onError={side.onImgError}
+                          className="w-full h-full object-cover object-center"
+                        />
                       ) : (
-                        <span className="text-slate-300">REMÍZA · 0 b</span>
+                        <div className="w-full h-full p-0.5">
+                          <CarIllustration
+                            bodyType={side.car.bodyType}
+                            accentColor={side.car.accentColor}
+                          />
+                        </div>
                       )}
                     </div>
-                    <div className="race-hud-secondary hidden lg:flex items-center gap-2 text-[10px] font-mono text-slate-400 truncate mt-0.5 tabular-nums">
-                      {round.sectors.slice(0, 3).map((sec) => (
-                        <span key={sec.name} className="truncate">
-                          {sec.name}:{" "}
-                          <strong
-                            className={
-                              sec.playerTime <= sec.aiTime ? "text-emerald-400" : "text-rose-400"
-                            }
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5 text-[10px]">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className={`px-1 py-px font-mono font-bold tracking-wider shrink-0 ${side.badgeCls}`}
                           >
-                            {sec.playerTime.toFixed(2)}s
-                          </strong>
-                        </span>
-                      ))}
+                            {side.badge}
+                          </span>
+                          <span className={`font-mono font-semibold shrink-0 ${tier.text}`}>
+                            RQ {side.car.rq}
+                          </span>
+                          <span className="race-hud-secondary hidden lg:inline font-mono text-slate-400 truncate">
+                            {side.car.rarity}
+                            {isUpgraded ? ` · ${side.stats.buildCode}` : ""}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline gap-2 shrink-0 tabular-nums">
+                          <span className="font-mono text-xs sm:text-sm font-bold text-white leading-none">
+                            {side.speedKmh}
+                            <span className="text-[9px] text-slate-400 font-normal ml-0.5">
+                              km/h
+                            </span>
+                          </span>
+                          <span className={`font-mono font-bold ${side.timeCls}`}>
+                            {side.isFinished
+                              ? side.dnf
+                                ? "DNF"
+                                : `${side.timeSec.toFixed(2)}s`
+                              : `${Math.round(side.prog * 100)}%`}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-baseline justify-between gap-2 mt-0.5">
+                        <div className="font-display text-xs sm:text-sm lg:text-base font-bold text-white truncate leading-tight">
+                          <span className="text-slate-400 font-normal mr-1 hidden lg:inline">
+                            {side.car.make}
+                          </span>
+                          {side.car.model}
+                        </div>
+
+                        <div className="race-hud-secondary hidden lg:flex items-center gap-1.5 shrink-0 tabular-nums">
+                          <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-amber-300">
+                            <Gauge className="w-3 h-3" />
+                            {side.latG.toFixed(2)}G
+                          </span>
+                          <span
+                            className={`px-1 py-px border text-[9px] font-mono ${
+                              !side.car.hasAbs
+                                ? "border-white/5 text-slate-600"
+                                : side.absActive
+                                  ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
+                                  : "border-white/15 text-slate-400"
+                            }`}
+                          >
+                            ABS
+                          </span>
+                          <span
+                            className={`px-1 py-px border text-[9px] font-mono ${
+                              !side.car.hasTc
+                                ? "border-white/5 text-slate-600"
+                                : side.espActive
+                                  ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
+                                  : "border-white/15 text-slate-400"
+                            }`}
+                          >
+                            ESP
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
-                  {!autoPlay && onRoundComplete && (
-                    <button
-                      type="button"
-                      onClick={onRoundComplete}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 sm:px-3 sm:py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] sm:text-xs font-bold tracking-wide cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      {round.roundNumber < 5 ? "Ďalšie" : "Súhrn"}
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <div className="w-full flex items-center justify-between gap-2 tabular-nums">
-                  <div className="text-[9px] sm:text-[10px] font-mono text-slate-400 uppercase tracking-wider shrink-0">
-                    Rozdiel
-                  </div>
-                  <div className="font-mono text-[11px] sm:text-sm font-bold truncate">
-                    {gapMeters > 1 ? (
-                      <span className="text-sky-400">TY +{gapMeters} m</span>
-                    ) : gapMeters < -1 ? (
-                      <span className="text-amber-400">SÚPER +{Math.abs(gapMeters)} m</span>
-                    ) : (
-                      <span className="text-slate-200">NA ÚROVNI</span>
-                    )}
-                  </div>
-                  <div className="text-[9px] sm:text-[10px] font-mono text-slate-400 shrink-0">
-                    {Math.round(uiTNorm * 100)}%
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* AI TELEMETRY STRIP (SUPER - Amber) */}
-            <div className="race-dock-panel sm:col-span-4 px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col justify-between gap-1">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="race-hud-thumb relative w-11 sm:w-16 lg:w-20 aspect-[16/10] bg-[#0D121B] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
-                  {round.aiCar.imageUrl && !aiImgFailed ? (
-                    <img
-                      src={round.aiCar.imageUrl}
-                      alt={`${round.aiCar.make} ${round.aiCar.model}`}
-                      referrerPolicy="no-referrer"
-                      onError={() => setAiImgFailed(true)}
-                      className="w-full h-full object-cover object-center"
-                    />
-                  ) : (
-                    <div className="w-full h-full p-0.5">
-                      <CarIllustration
-                        bodyType={round.aiCar.bodyType}
-                        accentColor={round.aiCar.accentColor}
-                      />
+                  {/* Garage-style Car Spec Row (Max, 0-100, Handling, Tyres/Drive/Clearance) */}
+                  <div className="race-dock-specs grid grid-cols-[auto_auto_auto_minmax(0,1fr)] items-center gap-x-2.5 sm:gap-x-3 pt-1 border-t border-white/10 font-mono tabular-nums">
+                    <div className="leading-none">
+                      <span className="text-[8px] sm:text-[9px] uppercase text-slate-500 block">
+                        Max
+                      </span>
+                      <span className="text-[10px] sm:text-[11px] font-semibold text-slate-100">
+                        {formatSpeed(side.stats.topSpeedMph, settings)}
+                      </span>
                     </div>
-                  )}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1 text-[10px]">
-                    <div className="flex items-center gap-1 min-w-0">
-                      <span className="px-1 py-px bg-amber-400 text-slate-950 font-mono font-bold tracking-wider">
-                        SÚPER
+                    <div className="leading-none border-l border-white/10 pl-2 sm:pl-2.5">
+                      <span className="text-[8px] sm:text-[9px] uppercase text-slate-500 block">
+                        0–100
+                      </span>
+                      <span className="text-[10px] sm:text-[11px] font-semibold text-slate-100">
+                        {formatAccel0to100(side.stats.accel0to60)}
+                      </span>
+                    </div>
+                    <div className="leading-none border-l border-white/10 pl-2 sm:pl-2.5">
+                      <span className="text-[8px] sm:text-[9px] uppercase text-slate-500 block">
+                        Hnd
+                      </span>
+                      <span className="text-[10px] sm:text-[11px] font-semibold text-slate-100">
+                        {side.stats.handling}
+                      </span>
+                    </div>
+                    <div className="leading-none border-l border-white/10 pl-2 sm:pl-2.5 min-w-0">
+                      <span className="text-[8px] sm:text-[9px] uppercase text-slate-500 block">
+                        Pneu · Podv.
                       </span>
                       <span
-                        className={`font-mono font-semibold ${RARITY_COLORS[round.aiCar.rarity].text}`}
+                        className="text-[10px] sm:text-[11px] font-medium text-slate-300 block truncate"
+                        title={`${side.car.tyreType} · ${driveLabel} · ${clearanceLabel}`}
                       >
-                        RQ {round.aiCar.rq}
-                      </span>
-                      <span className="text-slate-400 truncate hidden lg:inline">
-                        {round.aiCar.make}
-                      </span>
-                    </div>
-                    <span className="font-mono font-bold text-amber-300 tabular-nums shrink-0">
-                      {finished || telemetry.aiFinished
-                        ? round.aiDnf
-                          ? "DNF"
-                          : `${round.aiTime.toFixed(2)}s`
-                        : `${Math.round(aiProg * 100)}%`}
-                    </span>
-                  </div>
-
-                  <div className="flex items-baseline justify-between gap-2 mt-0.5 tabular-nums">
-                    <div className="font-display text-xs sm:text-sm lg:text-base font-bold text-white truncate leading-tight">
-                      {round.aiCar.model}
-                    </div>
-                    <div className="flex items-baseline gap-1.5 shrink-0">
-                      <span className="font-mono text-xs sm:text-sm font-bold text-white leading-none">
-                        {telemetry.aiSpeedKmh}
-                        <span className="text-[9px] text-slate-400 font-normal ml-0.5">km/h</span>
-                      </span>
-                      <span className="race-hud-secondary hidden lg:inline-flex items-center gap-0.5 font-mono text-[10px] text-amber-300">
-                        <Gauge className="w-3 h-3" />
-                        {telemetry.aiG.toFixed(2)}G
+                        {side.car.tyreType} · {driveLabel} · {clearanceLabel}
                       </span>
                     </div>
                   </div>
 
-                  <div className="race-hud-secondary hidden lg:flex items-center justify-end gap-1 mt-0.5 text-[9px] font-mono">
-                    <span
-                      className={`px-1 py-px border ${
-                        !round.aiCar.hasAbs
-                          ? "border-white/5 text-slate-600"
-                          : telemetry.aiAbsActive
-                            ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
-                            : "border-white/15 text-slate-400"
-                      }`}
-                    >
-                      ABS
-                    </span>
-                    <span
-                      className={`px-1 py-px border ${
-                        !round.aiCar.hasTc
-                          ? "border-white/5 text-slate-600"
-                          : telemetry.aiEspActive
-                            ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
-                            : "border-white/15 text-slate-400"
-                      }`}
-                    >
-                      ESP
-                    </span>
+                  <div className="h-1 bg-white/10 overflow-hidden">
+                    <div
+                      className={`h-full transition-none ${side.barCls}`}
+                      style={{ width: `${Math.round(side.prog * 100)}%` }}
+                    />
                   </div>
                 </div>
-              </div>
+              );
 
-              <div className="h-1 bg-white/10 overflow-hidden">
-                <div
-                  className={`h-full transition-none ${
-                    round.aiDnf && aiProg >= round.aiDnfAtProgress - 0.01
-                      ? "bg-rose-500"
-                      : "bg-amber-400"
-                  }`}
-                  style={{ width: `${Math.round(aiProg * 100)}%` }}
-                />
-              </div>
-            </div>
+              if (sideIdx === 0) {
+                return (
+                  <React.Fragment key={side.key}>
+                    {cardNode}
+                    {/* CENTER LIVE SPLIT / FINISH ACTION PYLON */}
+                    <div className="race-dock-panel race-dock-center sm:col-span-2 px-2 py-1 sm:px-2.5 sm:py-2 flex sm:flex-col items-center justify-between sm:justify-center gap-1.5 bg-[#0C1018]/95 text-center">
+                      {finished ? (
+                        <>
+                          <div className="font-mono text-[11px] sm:text-xs font-bold tabular-nums leading-tight">
+                            {round.winner === "player" ? (
+                              <span className="text-emerald-400">
+                                VÝHRA +{round.playerPoints} b
+                              </span>
+                            ) : round.winner === "ai" ? (
+                              <span className="text-rose-400">PREHRA +{round.aiPoints} b</span>
+                            ) : (
+                              <span className="text-slate-300">REMÍZA · 0 b</span>
+                            )}
+                          </div>
+                          <div className="race-hud-secondary hidden lg:flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[9px] font-mono text-slate-400 tabular-nums">
+                            {round.sectors.slice(0, 3).map((sec) => (
+                              <span key={sec.name}>
+                                {sec.name}:{" "}
+                                <strong
+                                  className={
+                                    sec.playerTime <= sec.aiTime
+                                      ? "text-emerald-400"
+                                      : "text-rose-400"
+                                  }
+                                >
+                                  {sec.playerTime.toFixed(2)}s
+                                </strong>
+                              </span>
+                            ))}
+                          </div>
+                          {!autoPlay && onRoundComplete && (
+                            <button
+                              type="button"
+                              onClick={onRoundComplete}
+                              className="inline-flex items-center justify-center gap-1 px-2.5 py-1 sm:w-full sm:py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold tracking-wide cursor-pointer whitespace-nowrap shrink-0"
+                            >
+                              {round.roundNumber < 5 ? "Ďalšie" : "Súhrn"}
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-[8px] sm:text-[9px] font-mono text-slate-400 uppercase tracking-wider shrink-0">
+                            Rozdiel
+                          </div>
+                          <div className="font-mono text-[11px] sm:text-xs font-bold tabular-nums leading-tight">
+                            {gapMeters > 1 ? (
+                              <span className="text-sky-400">TY +{gapMeters} m</span>
+                            ) : gapMeters < -1 ? (
+                              <span className="text-amber-400">SÚPER +{Math.abs(gapMeters)} m</span>
+                            ) : (
+                              <span className="text-slate-200">NA ÚROVNI</span>
+                            )}
+                          </div>
+                          <div className="text-[9px] sm:text-[10px] font-mono text-slate-400 tabular-nums shrink-0">
+                            {Math.round(uiTNorm * 100)}%
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </React.Fragment>
+                );
+              }
+
+              return cardNode;
+            })}
           </div>
         </div>
       )}
