@@ -97,14 +97,23 @@
     display: grid !important;
     grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
   }
-  .race-bottom-dock > .race-dock-panel {
-    grid-column: span 4 / span 4 !important;
-    padding: 0.3rem 0.5rem !important;
-    gap: 0.25rem !important;
+  .race-bottom-dock > .race-dock-car {
+    grid-column: span 5 / span 5 !important;
+    padding: 0.25rem 0.45rem !important;
+    gap: 0.2rem !important;
+    border-top-width: 0 !important;
+  }
+  .race-bottom-dock > .race-dock-center {
+    grid-column: span 2 / span 2 !important;
+    padding: 0.25rem 0.35rem !important;
+    gap: 0.2rem !important;
     border-top-width: 0 !important;
   }
   .race-bottom-dock > .race-dock-panel + .race-dock-panel {
     border-left: 1px solid rgba(255, 255, 255, 0.1) !important;
+  }
+  .race-dock-specs {
+    padding-top: 0.2rem !important;
   }
   .race-hud-thumb {
     display: none !important;
