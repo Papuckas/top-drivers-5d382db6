@@ -434,7 +434,8 @@ function createRoadStripeTexture(stripeColor: string, surface: SurfaceType): THR
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.clearRect(0, 0, 256, 256);
+    ctx.fillStyle = '#dddddd';
+    ctx.fillRect(0, 0, 256, 256);
 
     const isPaved = surface === 'Dry Asphalt' || surface === 'Wet Asphalt';
     ctx.fillStyle = isPaved ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.09)';
@@ -450,14 +451,15 @@ function createRoadStripeTexture(stripeColor: string, surface: SurfaceType): THR
       ctx.fillRect(162, 0, 48, 256);
     }
 
-    ctx.fillStyle = stripeColor;
-    ctx.globalAlpha = 0.78;
-    ctx.fillRect(8, 0, 7, 256);
-    ctx.fillRect(241, 0, 7, 256);
-
-    ctx.globalAlpha = surface === 'Gravel' || surface === 'Mud' ? 0.38 : 0.88;
-    ctx.fillRect(125, 16, 6, 96);
-    ctx.fillRect(125, 144, 6, 96);
+    if (isPaved) {
+      ctx.fillStyle = stripeColor;
+      ctx.globalAlpha = 0.78;
+      ctx.fillRect(8, 0, 7, 256);
+      ctx.fillRect(241, 0, 7, 256);
+      ctx.globalAlpha = 0.88;
+      ctx.fillRect(125, 16, 6, 96);
+      ctx.fillRect(125, 144, 6, 96);
+    }
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -851,7 +853,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
 
   const terrainMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: palette.terrainColor,
+      color: track.archetype === 'Tokyo Loop' || track.archetype === 'City Streets' ? 0x89908c : palette.terrainColor,
       map: trackTex(createSurfaceDetailTexture(track.surface, true)),
       roughness: 0.94,
       metalness: 0.02,
@@ -1369,7 +1371,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       attempts++;
       const refSample = samples[Math.floor(rand() * samples.length)];
       const sideSign = rand() > 0.5 ? 1 : -1;
-      const lateral = (11.5 + rand() * 48) * sideSign;
+      const lateral = (35 + rand() * 35) * sideSign;
       const tx = refSample.position.x + refSample.side.x * lateral + (rand() - 0.5) * 10;
       const tz = refSample.position.z + refSample.side.z * lateral + (rand() - 0.5) * 10;
 
@@ -1377,7 +1379,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       let tooClose = false;
       for (let s = 0; s < samples.length; s += 3) {
         const sp = samples[s].position;
-        if ((tx - sp.x) ** 2 + (tz - sp.z) ** 2 < 15 * 15) {
+        if ((tx - sp.x) ** 2 + (tz - sp.z) ** 2 < 32 * 32) {
           tooClose = true;
           break;
         }
