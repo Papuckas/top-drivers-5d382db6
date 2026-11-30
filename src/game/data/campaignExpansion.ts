@@ -9,7 +9,7 @@ import {
 } from '../types/game';
 
 /** Stock RQ ceiling for each campaign stage; difficulty rises gradually instead of spiking. */
-export const CAMPAIGN_AI_RQ_CAPS = [26, 30, 34, 38, 42, 46, 50, 54, 58, 62, 66, 70, 75, 82, 90];
+export const CAMPAIGN_AI_RQ_CAPS = [26, 30, 35, 40, 45, 50, 55, 61, 67, 73, 80, 88, 96, 105, 115];
 
 const EXPANSION_TRACKS: Record<CampaignRegion, string[]> = {
   USA: [
@@ -196,7 +196,7 @@ function firstClearPack(stageNumber: number): string | undefined {
 }
 
 function normalizeStage(stage: CampaignStage): CampaignStage {
-  const cap = CAMPAIGN_AI_RQ_CAPS[stage.stageNumber - 1] ?? 90;
+  const cap = CAMPAIGN_AI_RQ_CAPS[stage.stageNumber - 1] ?? 115;
   const used = new Set<string>();
   const aiCarIds = stage.trackIds.map((trackId, index) => {
     const track = TRACK_BY_ID[trackId];
@@ -217,7 +217,7 @@ function normalizeStage(stage: CampaignStage): CampaignStage {
     ...stage,
     title:
       stage.stageNumber === 5 ? stage.title.replace('Finále:', 'Špeciál:') : stage.title,
-    rqLimit: Math.min(305, 165 + (stage.stageNumber - 1) * 10),
+    rqLimit: Math.min(580, 165 + (stage.stageNumber - 1) * 29),
     aiCarIds,
     cashReward: Math.round((1800 + stage.stageNumber * 450) * (stage.region === 'Ázia' ? 1.05 : 1)),
     firstClearPackId: firstClearPack(stage.stageNumber),

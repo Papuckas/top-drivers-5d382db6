@@ -560,8 +560,8 @@ export const THEMATIC_CHALLENGES: ChallengeSpec[] = [
     id: 'chal_featherweight',
     title: 'Mušia váha',
     subtitle: 'Technické trate pre extrémne ľahké vozidlá',
-    ruleSummary: 'Hmotnosť (séria): pod 1 180 kg · Limit 190 RQ',
-    rqLimit: 190,
+    ruleSummary: 'Hmotnosť (séria): pod 1 180 kg · Limit 220 RQ',
+    rqLimit: 220,
     trackIds: [
       'slalom_test_dry_asphalt',
       'g_force_test_dry_asphalt',
@@ -584,8 +584,8 @@ export const THEMATIC_CHALLENGES: ChallengeSpec[] = [
     id: 'chal_city_sprint',
     title: 'Mestský šprint',
     subtitle: 'Spomaľovače a mokré ulice bez áut s nízkou svetlou výškou',
-    ruleSummary: 'Svetlá výška: Medium alebo High · Limit 200 RQ',
-    rqLimit: 200,
+    ruleSummary: 'Svetlá výška: Medium alebo High · Limit 230 RQ',
+    rqLimit: 230,
     trackIds: [
       'city_streets_dry_asphalt',
       'city_streets_wet_asphalt',
@@ -735,7 +735,7 @@ export function rollPackCards(packId: string, catalog: CarSpec[]): CarSpec[] {
       (c) => !usedIds.has(c.id) && c.rarity === targetRarity
     );
     const tierMaxRq =
-      tierPool.length > 0 ? Math.max(...tierPool.map((c) => c.rq)) : 100;
+      tierPool.length > 0 ? Math.max(...tierPool.map((c) => c.rq)) : 120;
     const headroomCap = tierMaxRq - sameTierLeft;
 
     let candidates = tierPool.filter(
