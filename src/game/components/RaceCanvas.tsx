@@ -1194,25 +1194,25 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
       )}
 
       {/* TOP-LEFT BROADCAST TIMING TOWER: Compact Track Header */}
-      <div className="absolute top-2 left-2 sm:top-3 sm:left-3 z-20 flex flex-col gap-1.5 max-w-[240px] sm:max-w-[350px] pointer-events-auto">
-        <div className="race-top-pill border-l-2 border-l-amber-400 border border-white/10 bg-[#090D14]/88 px-2.5 py-1.5 sm:px-3.5 sm:py-2 shadow-xl">
-          <div className="flex items-center gap-2 text-[10px] sm:text-[11px] font-mono uppercase tracking-wider text-slate-400 truncate">
-            <span className="text-amber-400 font-bold">KOLO {round.roundNumber}/5</span>
+      <div className="race-hud-top-left absolute top-1.5 left-1.5 sm:top-3 sm:left-3 z-20 flex flex-col gap-1 max-w-[46vw] sm:max-w-[350px] pointer-events-auto">
+        <div className="race-top-pill border border-white/12 bg-[#090D14]/88 px-2 py-1 sm:px-3.5 sm:py-2 shadow-xl">
+          <div className="flex items-center gap-1.5 text-[9px] sm:text-[11px] font-mono uppercase tracking-wider text-slate-400 truncate">
+            <span className="text-amber-400 font-bold">K{round.roundNumber}/5</span>
             <span>·</span>
-            <span>{SURFACE_LABELS_SK[round.track.surface]}</span>
-            <span>·</span>
-            <span>{round.track.distanceMeters} m</span>
+            <span className="truncate">{SURFACE_LABELS_SK[round.track.surface]}</span>
+            <span className="hidden sm:inline">·</span>
+            <span className="hidden sm:inline">{round.track.distanceMeters} m</span>
           </div>
-          <div className="flex items-center justify-between gap-2.5 mt-0.5">
-            <h3 className="font-display text-base sm:text-xl font-bold tracking-tight text-white leading-none truncate">
+          <div className="flex items-center justify-between gap-2 mt-0.5">
+            <h3 className="font-display text-sm sm:text-xl font-bold tracking-tight text-white leading-none truncate">
               {round.track.name}
             </h3>
             {showTally && (
-              <div className="px-2 py-0.5 border border-white/15 bg-black/50 font-mono text-[11px] sm:text-xs font-bold tabular-nums shrink-0">
+              <div className="px-1.5 py-0.5 border border-white/15 bg-black/50 font-mono text-[10px] sm:text-xs font-bold tabular-nums shrink-0">
                 {round.winner === "player" ? (
                   <span className="text-emerald-400">+{rollingPlayerPts} b</span>
                 ) : round.winner === "ai" ? (
-                  <span className="text-rose-400">SÚPER +{rollingAiPts} b</span>
+                  <span className="text-rose-400">+{rollingAiPts} b</span>
                 ) : (
                   <span className="text-slate-300">REMÍZA</span>
                 )}
@@ -1222,7 +1222,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
         </div>
 
         {(round.playerDnf || round.aiDnf) && (
-          <div className="border-l-2 border-l-rose-500 border border-rose-500/30 bg-rose-950/90 px-2.5 py-1 text-[10px] sm:text-xs text-rose-200 space-y-0.5 shadow-lg">
+          <div className="border border-rose-500/40 bg-rose-950/90 px-2 py-1 text-[10px] sm:text-xs text-rose-200 space-y-0.5 shadow-lg">
             {round.playerDnf && <div>TY (DNF): {round.playerDnfReason}</div>}
             {round.aiDnf && <div>SÚPER (DNF): {round.aiDnfReason}</div>}
           </div>
@@ -1230,12 +1230,12 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
       </div>
 
       {/* TOP-RIGHT PIT-WALL CONTROLS */}
-      <div className="absolute top-2 right-2 sm:top-3 sm:right-3 z-20 flex flex-col items-end gap-1.5 pointer-events-auto">
-        <div className="flex flex-wrap items-center justify-end gap-1 border border-white/10 bg-[#090D14]/88 p-1 shadow-xl">
+      <div className="race-hud-top-right absolute top-1.5 right-1.5 sm:top-3 sm:right-3 z-20 flex flex-col items-end gap-1 pointer-events-auto">
+        <div className="flex items-center justify-end gap-0.5 sm:gap-1 border border-white/10 bg-[#090D14]/88 p-0.5 sm:p-1 shadow-xl">
           <button
             type="button"
             onClick={handleToggleSound}
-            className={`inline-flex items-center justify-center p-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center p-1 sm:p-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               localSoundEnabled
                 ? "bg-white/10 text-sky-300 hover:bg-white/15"
                 : "text-slate-500 hover:text-slate-300"
@@ -1252,7 +1252,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           <button
             type="button"
             onClick={handleCycleCamera}
-            className="md:hidden inline-flex items-center gap-1 px-2 py-1.5 bg-white/10 text-sky-300 hover:bg-white/15 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+            className="md:hidden inline-flex items-center gap-1 px-1.5 py-1 sm:px-2 sm:py-1.5 bg-white/10 text-sky-300 hover:bg-white/15 text-[10px] sm:text-[11px] font-semibold cursor-pointer whitespace-nowrap"
             title="Prepnúť kameru"
           >
             {currentCamMeta.icon}
@@ -1262,7 +1262,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           <button
             type="button"
             onClick={handleCycleTime}
-            className="md:hidden inline-flex items-center gap-1 px-2 py-1.5 bg-white/10 text-amber-300 hover:bg-white/15 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+            className="md:hidden inline-flex items-center gap-1 px-1.5 py-1 sm:px-2 sm:py-1.5 bg-white/10 text-amber-300 hover:bg-white/15 text-[10px] sm:text-[11px] font-semibold cursor-pointer whitespace-nowrap"
             title="Prepnúť dennú dobu"
           >
             {currentTimeMeta.icon}
@@ -1272,14 +1272,14 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           <button
             type="button"
             onClick={handleToggleSpeed}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] sm:text-xs font-mono font-bold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-0.5 px-1.5 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-xs font-mono font-bold transition-colors cursor-pointer whitespace-nowrap ${
               speedMult === 2
                 ? "bg-amber-500 text-slate-950"
                 : "bg-white/10 text-slate-200 hover:bg-white/15"
             }`}
             title="Prepnúť rýchlosť simulácie 1× / 2×"
           >
-            <FastForward className="w-3.5 h-3.5" />
+            <FastForward className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             {speedMult}×
           </button>
 
@@ -1287,19 +1287,19 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
             <button
               type="button"
               onClick={handleSkipToEnd}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white/10 hover:bg-white/20 text-[11px] sm:text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-0.5 px-1.5 py-1 sm:px-2.5 sm:py-1.5 bg-white/10 hover:bg-white/20 text-[10px] sm:text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
               title="Preskočiť na koniec kola"
             >
-              <SkipForward className="w-3.5 h-3.5" />
+              <SkipForward className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               Skip
             </button>
           ) : (
             <button
               type="button"
               onClick={handleReplay}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white/10 hover:bg-white/20 text-[11px] sm:text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-0.5 px-1.5 py-1 sm:px-2.5 sm:py-1.5 bg-white/10 hover:bg-white/20 text-[10px] sm:text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               Znova
             </button>
           )}
@@ -1308,17 +1308,17 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
             <button
               type="button"
               onClick={handleResume}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-0.5 px-1.5 py-1 sm:px-2.5 sm:py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Play className="w-3.5 h-3.5" />
-              Spustiť
+              <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+              Štart
             </button>
           )}
 
           <button
             type="button"
             onClick={() => setHudHidden((h) => !h)}
-            className="inline-flex items-center justify-center p-1.5 bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center p-1 sm:p-1.5 bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
             title={hudHidden ? "Zobraziť telemetriu" : "Skryť telemetriu"}
           >
             {hudHidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -1360,14 +1360,14 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
         </div>
       </div>
 
-      {/* UNIFIED BOTTOM MOTORSPORT BROADCAST DOCK (Leaves central 3D track unobstructed) */}
+      {/* UNIFIED BOTTOM MOTORSPORT BROADCAST DOCK (Adapts to horizontal 3-column bar on landscape phones) */}
       {!hudHidden && (
-        <div className="absolute bottom-2 left-2 right-2 sm:bottom-3 sm:left-3 sm:right-3 z-20 pointer-events-none flex justify-center">
-          <div className="w-full max-w-[1260px] pointer-events-auto border border-white/12 bg-[#080B11]/90 shadow-2xl grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-white/10">
+        <div className="race-bottom-dock-wrap absolute bottom-1.5 left-1.5 right-1.5 sm:bottom-3 sm:left-3 sm:right-3 z-20 pointer-events-none flex justify-center">
+          <div className="race-bottom-dock w-full max-w-[1260px] pointer-events-auto border border-white/12 bg-[#080B11]/90 shadow-2xl grid grid-cols-1 sm:grid-cols-12 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
             {/* PLAYER TELEMETRY STRIP (TY - Cyan) */}
-            <div className="lg:col-span-4 px-2.5 py-2 sm:px-3.5 sm:py-2.5 border-l-2 border-l-sky-400 flex flex-col justify-between gap-1.5">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="race-hud-thumb relative w-14 sm:w-20 aspect-[16/10] bg-[#0D121B] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
+            <div className="race-dock-panel sm:col-span-4 px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col justify-between gap-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="race-hud-thumb relative w-11 sm:w-16 lg:w-20 aspect-[16/10] bg-[#0D121B] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
                   {round.playerCar.imageUrl && !playerImgFailed ? (
                     <img
                       src={round.playerCar.imageUrl}
@@ -1387,8 +1387,8 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1.5 text-[10px]">
-                    <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex items-center justify-between gap-1 text-[10px]">
+                    <div className="flex items-center gap-1 min-w-0">
                       <span className="px-1 py-px bg-sky-400 text-slate-950 font-mono font-bold tracking-wider">
                         TY
                       </span>
@@ -1397,7 +1397,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
                       >
                         RQ {round.playerCar.rq}
                       </span>
-                      <span className="text-slate-400 truncate hidden sm:inline">
+                      <span className="text-slate-400 truncate hidden lg:inline">
                         {round.playerCar.make}
                       </span>
                     </div>
@@ -1410,46 +1410,45 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
                     </span>
                   </div>
 
-                  <div className="font-display text-sm sm:text-base font-bold text-white truncate leading-tight mt-0.5">
-                    {round.playerCar.model}
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 mt-0.5 tabular-nums">
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-mono text-sm sm:text-base font-bold text-white leading-none">
-                        {telemetry.playerSpeedKmh}{" "}
-                        <span className="text-[10px] text-slate-400 font-normal">km/h</span>
+                  <div className="flex items-baseline justify-between gap-2 mt-0.5 tabular-nums">
+                    <div className="font-display text-xs sm:text-sm lg:text-base font-bold text-white truncate leading-tight">
+                      {round.playerCar.model}
+                    </div>
+                    <div className="flex items-baseline gap-1.5 shrink-0">
+                      <span className="font-mono text-xs sm:text-sm font-bold text-white leading-none">
+                        {telemetry.playerSpeedKmh}
+                        <span className="text-[9px] text-slate-400 font-normal ml-0.5">km/h</span>
                       </span>
-                      <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-amber-300">
+                      <span className="race-hud-secondary hidden lg:inline-flex items-center gap-0.5 font-mono text-[10px] text-amber-300">
                         <Gauge className="w-3 h-3" />
                         {telemetry.playerG.toFixed(2)}G
                       </span>
                     </div>
+                  </div>
 
-                    <div className="flex items-center gap-1 text-[9px] font-mono">
-                      <span
-                        className={`px-1 py-px border ${
-                          !round.playerCar.hasAbs
-                            ? "border-white/5 text-slate-600"
-                            : telemetry.absActive
-                              ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
-                              : "border-white/15 text-slate-400"
-                        }`}
-                      >
-                        ABS
-                      </span>
-                      <span
-                        className={`px-1 py-px border ${
-                          !round.playerCar.hasTc
-                            ? "border-white/5 text-slate-600"
-                            : telemetry.espActive
-                              ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
-                              : "border-white/15 text-slate-400"
-                        }`}
-                      >
-                        ESP
-                      </span>
-                    </div>
+                  <div className="race-hud-secondary hidden lg:flex items-center justify-end gap-1 mt-0.5 text-[9px] font-mono">
+                    <span
+                      className={`px-1 py-px border ${
+                        !round.playerCar.hasAbs
+                          ? "border-white/5 text-slate-600"
+                          : telemetry.absActive
+                            ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
+                            : "border-white/15 text-slate-400"
+                      }`}
+                    >
+                      ABS
+                    </span>
+                    <span
+                      className={`px-1 py-px border ${
+                        !round.playerCar.hasTc
+                          ? "border-white/5 text-slate-600"
+                          : telemetry.espActive
+                            ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
+                            : "border-white/15 text-slate-400"
+                      }`}
+                    >
+                      ESP
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1467,20 +1466,20 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
             </div>
 
             {/* CENTER LIVE SPLIT / FINISH ACTION BAR */}
-            <div className="lg:col-span-4 px-3 py-2 flex items-center justify-between lg:justify-center gap-3 bg-[#0C1018]/95">
+            <div className="race-dock-panel sm:col-span-4 px-2 py-1 sm:px-3 sm:py-2 flex items-center justify-between sm:justify-center gap-2 bg-[#0C1018]/95">
               {finished ? (
-                <div className="w-full flex items-center justify-between gap-2.5">
+                <div className="w-full flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 font-mono text-xs font-bold tabular-nums">
+                    <div className="flex items-center gap-1.5 font-mono text-[11px] sm:text-xs font-bold tabular-nums truncate">
                       {round.winner === "player" ? (
                         <span className="text-emerald-400">VÝHRA · +{round.playerPoints} b</span>
                       ) : round.winner === "ai" ? (
-                        <span className="text-rose-400">PREHRA · Súper +{round.aiPoints} b</span>
+                        <span className="text-rose-400">PREHRA · +{round.aiPoints} b</span>
                       ) : (
                         <span className="text-slate-300">REMÍZA · 0 b</span>
                       )}
                     </div>
-                    <div className="hidden sm:flex items-center gap-2 text-[10px] font-mono text-slate-400 truncate mt-0.5 tabular-nums">
+                    <div className="race-hud-secondary hidden lg:flex items-center gap-2 text-[10px] font-mono text-slate-400 truncate mt-0.5 tabular-nums">
                       {round.sectors.slice(0, 3).map((sec) => (
                         <span key={sec.name} className="truncate">
                           {sec.name}:{" "}
@@ -1500,19 +1499,19 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
                     <button
                       type="button"
                       onClick={onRoundComplete}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold tracking-wide cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 sm:px-3 sm:py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] sm:text-xs font-bold tracking-wide cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      {round.roundNumber < 5 ? "Ďalšie kolo" : "Súhrn zápasu"}
+                      {round.roundNumber < 5 ? "Ďalšie" : "Súhrn"}
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
               ) : (
-                <div className="w-full flex items-center justify-between gap-3 tabular-nums">
-                  <div className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">
+                <div className="w-full flex items-center justify-between gap-2 tabular-nums">
+                  <div className="text-[9px] sm:text-[10px] font-mono text-slate-400 uppercase tracking-wider shrink-0">
                     Rozdiel
                   </div>
-                  <div className="font-mono text-xs sm:text-sm font-bold">
+                  <div className="font-mono text-[11px] sm:text-sm font-bold truncate">
                     {gapMeters > 1 ? (
                       <span className="text-sky-400">TY +{gapMeters} m</span>
                     ) : gapMeters < -1 ? (
@@ -1521,17 +1520,17 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
                       <span className="text-slate-200">NA ÚROVNI</span>
                     )}
                   </div>
-                  <div className="text-[10px] font-mono text-slate-400">
-                    {round.track.archetype} · {Math.round(uiTNorm * 100)}%
+                  <div className="text-[9px] sm:text-[10px] font-mono text-slate-400 shrink-0">
+                    {Math.round(uiTNorm * 100)}%
                   </div>
                 </div>
               )}
             </div>
 
             {/* AI TELEMETRY STRIP (SUPER - Amber) */}
-            <div className="lg:col-span-4 px-2.5 py-2 sm:px-3.5 sm:py-2.5 border-r-2 border-r-amber-400 flex flex-col justify-between gap-1.5">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="race-hud-thumb relative w-14 sm:w-20 aspect-[16/10] bg-[#0D121B] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
+            <div className="race-dock-panel sm:col-span-4 px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col justify-between gap-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="race-hud-thumb relative w-11 sm:w-16 lg:w-20 aspect-[16/10] bg-[#0D121B] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
                   {round.aiCar.imageUrl && !aiImgFailed ? (
                     <img
                       src={round.aiCar.imageUrl}
@@ -1551,8 +1550,8 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1.5 text-[10px]">
-                    <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex items-center justify-between gap-1 text-[10px]">
+                    <div className="flex items-center gap-1 min-w-0">
                       <span className="px-1 py-px bg-amber-400 text-slate-950 font-mono font-bold tracking-wider">
                         SÚPER
                       </span>
@@ -1561,7 +1560,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
                       >
                         RQ {round.aiCar.rq}
                       </span>
-                      <span className="text-slate-400 truncate hidden sm:inline">
+                      <span className="text-slate-400 truncate hidden lg:inline">
                         {round.aiCar.make}
                       </span>
                     </div>
@@ -1574,46 +1573,45 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
                     </span>
                   </div>
 
-                  <div className="font-display text-sm sm:text-base font-bold text-white truncate leading-tight mt-0.5">
-                    {round.aiCar.model}
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 mt-0.5 tabular-nums">
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-mono text-sm sm:text-base font-bold text-white leading-none">
-                        {telemetry.aiSpeedKmh}{" "}
-                        <span className="text-[10px] text-slate-400 font-normal">km/h</span>
+                  <div className="flex items-baseline justify-between gap-2 mt-0.5 tabular-nums">
+                    <div className="font-display text-xs sm:text-sm lg:text-base font-bold text-white truncate leading-tight">
+                      {round.aiCar.model}
+                    </div>
+                    <div className="flex items-baseline gap-1.5 shrink-0">
+                      <span className="font-mono text-xs sm:text-sm font-bold text-white leading-none">
+                        {telemetry.aiSpeedKmh}
+                        <span className="text-[9px] text-slate-400 font-normal ml-0.5">km/h</span>
                       </span>
-                      <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-amber-300">
+                      <span className="race-hud-secondary hidden lg:inline-flex items-center gap-0.5 font-mono text-[10px] text-amber-300">
                         <Gauge className="w-3 h-3" />
                         {telemetry.aiG.toFixed(2)}G
                       </span>
                     </div>
+                  </div>
 
-                    <div className="flex items-center gap-1 text-[9px] font-mono">
-                      <span
-                        className={`px-1 py-px border ${
-                          !round.aiCar.hasAbs
-                            ? "border-white/5 text-slate-600"
-                            : telemetry.aiAbsActive
-                              ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
-                              : "border-white/15 text-slate-400"
-                        }`}
-                      >
-                        ABS
-                      </span>
-                      <span
-                        className={`px-1 py-px border ${
-                          !round.aiCar.hasTc
-                            ? "border-white/5 text-slate-600"
-                            : telemetry.aiEspActive
-                              ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
-                              : "border-white/15 text-slate-400"
-                        }`}
-                      >
-                        ESP
-                      </span>
-                    </div>
+                  <div className="race-hud-secondary hidden lg:flex items-center justify-end gap-1 mt-0.5 text-[9px] font-mono">
+                    <span
+                      className={`px-1 py-px border ${
+                        !round.aiCar.hasAbs
+                          ? "border-white/5 text-slate-600"
+                          : telemetry.aiAbsActive
+                            ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
+                            : "border-white/15 text-slate-400"
+                      }`}
+                    >
+                      ABS
+                    </span>
+                    <span
+                      className={`px-1 py-px border ${
+                        !round.aiCar.hasTc
+                          ? "border-white/5 text-slate-600"
+                          : telemetry.aiEspActive
+                            ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
+                            : "border-white/15 text-slate-400"
+                      }`}
+                    >
+                      ESP
+                    </span>
                   </div>
                 </div>
               </div>
