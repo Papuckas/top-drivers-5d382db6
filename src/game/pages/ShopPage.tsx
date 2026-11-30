@@ -2,10 +2,28 @@ import React, { useState } from "react";
 import { PackageOpen } from "lucide-react";
 import { PackOpeningModal } from "../components/PackOpeningModal";
 import { CARD_PACKS } from "../data/campaign";
-import { RARITY_COLORS } from "../data/cars";
+import { RARITY_COLORS, RARITY_ORDER } from "../data/cars";
 import { soundEngine } from "../engine/audio";
 import { useGame } from "../state/gameContext";
 import { CarSpec, RarityTier } from "../types/game";
+
+function computePackAverageOdds(
+  slots: Partial<Record<RarityTier, number>>[],
+): [RarityTier, number][] {
+  const totals: Partial<Record<RarityTier, number>> = {};
+  const count = Math.max(1, slots.length);
+  for (const slot of slots) {
+    for (const [rarity, pct] of Object.entries(slot) as [RarityTier, number][]) {
+      if (pct > 0) {
+        totals[rarity] = (totals[rarity] ?? 0) + pct / count;
+      }
+    }
+  }
+  return RARITY_ORDER.filter((r) => (totals[r] ?? 0) > 0).map((r) => [
+    r,
+    Math.round((totals[r] ?? 0) * 100) / 100,
+  ]);
+}
 
 export const ShopPage: React.FC = () => {
   const { profile, buyPack } = useGame();
@@ -73,7 +91,12 @@ export const ShopPage: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {CARD_PACKS.map((pack) => {
           const canAfford = profile.cash >= pack.price;
-          const oddsEntries = Object.entries(pack.odds);
+          const slots: Partial<Record<RarityTier, number>>[] =
+            pack.slotOdds && pack.slotOdds.length > 0
+              ? pack.slotOdds
+              : Array.from({ length: pack.cardCount }, () => pack.odds);
+          const avgOdds = computePackAverageOdds(slots);
+
           return (
             <div
               key={pack.id}
@@ -106,56 +129,82 @@ export const ShopPage: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Visual Drop Odds Bar */}
-                  <div className="pt-3 border-t border-white/10 space-y-2.5">
+                  {/* Per-Card K1-K5 Visual Drop Odds Chart */}
+                  <div className="pt-3 border-t border-white/10 space-y-3">
                     <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                      <span>Šanca padnutia tried</span>
-                      <span>100%</span>
+                      <span>Šance kariet K1 → K{slots.length}</span>
+                      <span>100% / karta</span>
                     </div>
-                    <div className="h-2 w-full bg-white/5 overflow-hidden flex">
-                      {oddsEntries.map(([rarity, pct]) => {
-                        const color = RARITY_COLORS[rarity as RarityTier]?.barHex ?? "#94A3B8";
+
+                    {/* Rarity Color Legend */}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-mono">
+                      {avgOdds.map(([rarity]) => {
+                        const meta = RARITY_COLORS[rarity];
                         return (
-                          <div
-                            key={rarity}
-                            style={{ width: `${pct}%`, backgroundColor: color }}
-                            title={`${rarity}: ${pct}%`}
-                          />
+                          <span key={rarity} className="inline-flex items-center gap-1.5">
+                            <span
+                              className="w-2 h-2 shrink-0"
+                              style={{ backgroundColor: meta?.barHex ?? "#94A3B8" }}
+                            />
+                            <span className={meta?.text ?? "text-slate-300"}>{rarity}</span>
+                          </span>
                         );
                       })}
                     </div>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums">
-                      {oddsEntries.map(([rarity, pct]) => {
-                        const tierColor =
-                          RARITY_COLORS[rarity as RarityTier]?.text ?? "text-slate-300";
+
+                    {/* 5 Stacked Horizontal Bars Driven Directly by K1..K5 */}
+                    <div className="space-y-2 tabular-nums">
+                      {slots.map((slot, sIdx) => {
+                        const entries = RARITY_ORDER.filter((r) => (slot[r] ?? 0) > 0).map(
+                          (r) => [r, slot[r] ?? 0] as [RarityTier, number],
+                        );
+                        const isLastSlot = sIdx === slots.length - 1;
                         return (
-                          <div key={rarity} className="flex items-center justify-between">
-                            <span className={tierColor}>{rarity}</span>
-                            <span className="text-slate-200">{pct}%</span>
+                          <div key={sIdx} className="space-y-1">
+                            <div className="flex items-baseline justify-between gap-2 text-[10px] font-mono">
+                              <span
+                                className={
+                                  isLastSlot
+                                    ? "font-bold text-amber-300 shrink-0"
+                                    : "text-slate-400 shrink-0"
+                                }
+                              >
+                                K{sIdx + 1}
+                                {isLastSlot ? ` · Min. ${pack.guaranteedMinRarity}` : ""}
+                              </span>
+                              <span className="text-right text-slate-200 leading-snug">
+                                {entries.map(([r, p], idx) => (
+                                  <React.Fragment key={r}>
+                                    {idx > 0 && <span className="text-slate-500"> · </span>}
+                                    <span className={RARITY_COLORS[r]?.text ?? "text-slate-300"}>
+                                      {r}
+                                    </span>{" "}
+                                    <span>{p}%</span>
+                                  </React.Fragment>
+                                ))}
+                              </span>
+                            </div>
+                            <div className="h-2 w-full bg-white/5 overflow-hidden flex">
+                              {entries.map(([rarity, pct]) => (
+                                <div
+                                  key={rarity}
+                                  style={{
+                                    width: `${pct}%`,
+                                    backgroundColor: RARITY_COLORS[rarity]?.barHex ?? "#94A3B8",
+                                  }}
+                                  title={`K${sIdx + 1} · ${rarity}: ${pct}%`}
+                                />
+                              ))}
+                            </div>
                           </div>
                         );
                       })}
                     </div>
 
-                    {pack.slotOdds && pack.slotOdds.length > 0 && (
-                      <div className="pt-2.5 border-t border-white/10 space-y-1">
-                        <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                          Rozpis K1 → K5 (vzostupné RQ)
-                        </div>
-                        <div className="space-y-1 text-[10px] font-mono text-slate-300 tabular-nums">
-                          {pack.slotOdds.map((slot, sIdx) => (
-                            <div key={sIdx} className="flex items-start justify-between gap-2">
-                              <span className="text-slate-500 shrink-0">K{sIdx + 1}:</span>
-                              <span className="text-right">
-                                {Object.entries(slot)
-                                  .map(([r, p]) => `${r} ${p}%`)
-                                  .join(" · ")}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                    <div className="pt-2 border-t border-white/10 text-[10px] font-mono text-slate-400 tabular-nums leading-relaxed">
+                      Priemer na 1 kartu (z {slots.length}):{" "}
+                      {avgOdds.map(([r, p]) => `${r} ${p}%`).join(" · ")}
+                    </div>
                   </div>
                 </div>
               </div>
