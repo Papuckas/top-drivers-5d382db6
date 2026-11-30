@@ -742,7 +742,7 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
     return (
       <div className="fixed inset-0 z-50 bg-[#07090D] flex flex-col overflow-hidden">
         {/* Broadcast Race Control Top Strip */}
-        <div className="bg-[#0A0D14] border-b border-white/10 px-2.5 sm:px-5 py-1.5 flex items-center justify-between gap-2 sm:gap-4 shrink-0 overflow-x-auto no-scrollbar">
+        <div className="race-match-topbar bg-[#0A0D14] border-b border-white/10 px-2.5 sm:px-5 py-1.5 flex items-center justify-between gap-2 sm:gap-4 shrink-0 overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
             <div className="hidden lg:block min-w-0 pr-2 border-r border-white/10">
               <div className="font-mono text-[9px] uppercase tracking-[0.2em] text-amber-400 leading-none">
