@@ -1,5 +1,10 @@
 # Aktuálne úpravy
 
+## Aktuálna požiadavka
+- [ ] Dokončiť 3D prostredia tratí a overiť mesto, okruh a terén na počítači aj mobile na šírku.
+- [ ] Odmeny za výhru Random Race: 2500 / 5000 / 7500 / 10000 / 12500.
+- [ ] Výhra 15 XP, prehra 0 XP; testy konkrétnych odmien.
+
 - [ ] Fotky áut vyplnia celý rámček bez sivých okrajov.
 - [ ] Náhodné závody: strop RQ pre každú obtiažnosť a prevaha suchého asfaltu pred mokrým a terénom.
 - [ ] Kampaň: 15 etáp v každej oblasti, postupná obtiažnosť a rozumné vylepšenia súperov.

@@ -491,6 +491,46 @@ function createCheckeredTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+// Local, deterministic detail maps: no network fetches or per-frame texture work.
+function createSurfaceDetailTexture(surface: SurfaceType, terrain: boolean): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const random = mulberry32(surface.length * 7919 + (terrain ? 97 : 31));
+  if (ctx) {
+    ctx.fillStyle = '#b9b9b9';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 9000; i++) {
+      const shade = Math.floor(110 + random() * 130);
+      ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+      const grain = surface === 'Gravel' ? 1 + random() * 3 : 1 + random() * 1.5;
+      ctx.fillRect(random() * 256, random() * 256, grain, grain);
+    }
+    if (!terrain && (surface === 'Mud' || surface === 'Snow' || surface === 'Gravel')) {
+      ctx.strokeStyle = '#737373';
+      ctx.lineWidth = surface === 'Mud' ? 6 : 3;
+      for (const x of [44, 78, 178, 212]) {
+        ctx.beginPath(); ctx.moveTo(x, 0);
+        for (let y = 0; y <= 256; y += 8) ctx.lineTo(x + Math.sin(y * 0.08) * 1.5, y);
+        ctx.stroke();
+      }
+    }
+    if (surface === 'Ice') {
+      ctx.strokeStyle = '#eeeeee'; ctx.lineWidth = 1;
+      for (let i = 0; i < 14; i++) {
+        const x = random() * 256; const y = random() * 256;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 20, y + 35); ctx.lineTo(x + 12, y + 65); ctx.stroke();
+      }
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(terrain ? 55 : 1, terrain ? 55 : 1);
+  texture.anisotropy = 4;
+  return texture;
+}
+
 function createBillboardTexture(title: string, accentHex: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -597,6 +637,7 @@ function createShoulderGeometry(
   const count = samples.length;
   const positions = new Float32Array(count * 2 * 3);
   const normals = new Float32Array(count * 2 * 3);
+  const uvs = new Float32Array(count * 4);
   const indices = new Uint32Array((count - 1) * 6);
 
   for (let i = 0; i < count; i++) {
@@ -610,6 +651,11 @@ function createShoulderGeometry(
     const pOuterZ = s.position.z + s.side.z * outerHalfWidth * sideSign;
 
     const v = i * 2;
+    const along = i * 0.5;
+    uvs[v * 2] = 0;
+    uvs[v * 2 + 1] = along;
+    uvs[(v + 1) * 2] = 1;
+    uvs[(v + 1) * 2 + 1] = along;
     if (sideSign > 0) {
       positions[v * 3] = pInnerX;
       positions[v * 3 + 1] = pInnerY;
@@ -651,6 +697,7 @@ function createShoulderGeometry(
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   return geo;
 }
@@ -805,19 +852,30 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
   const terrainMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: palette.terrainColor,
+      map: trackTex(createSurfaceDetailTexture(track.surface, true)),
       roughness: 0.94,
       metalness: 0.02,
     })
   );
+  terrainMat.bumpMap = terrainMat.map;
+  terrainMat.bumpScale = track.surface === 'Snow' ? 0.12 : 0.28;
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
 
   // Distant Mountain Ridge Silhouettes on the horizon
-  const mountainGeo = trackGeo(new THREE.ConeGeometry(28, 34, 6));
+  const mountainGeo = trackGeo(new THREE.ConeGeometry(28, 34, 9, 4));
+  const mountainPositions = mountainGeo.getAttribute('position');
+  for (let i = 0; i < mountainPositions.count; i++) {
+    const x = mountainPositions.getX(i); const y = mountainPositions.getY(i); const z = mountainPositions.getZ(i);
+    const ripple = 1 + Math.sin(x * 0.3 + z * 0.19) * 0.13;
+    mountainPositions.setXYZ(i, x * ripple, y + Math.sin(x * 0.2) * Math.cos(z * 0.3) * 2, z * ripple);
+  }
+  mountainGeo.computeVertexNormals();
   const mountainMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: track.surface === 'Snow' || track.surface === 'Ice' ? 0xcbd5e1 : 0x334155,
+      color: track.surface === 'Snow' || track.surface === 'Ice' ? 0xcbd5e1 : 0x72877b,
+      map: terrainMat.map,
       roughness: 0.95,
       metalness: 0.02,
     })
@@ -852,6 +910,8 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     new THREE.MeshStandardMaterial({
       color: palette.roadColor,
       map: roadTex,
+      bumpMap: trackTex(createSurfaceDetailTexture(track.surface, false)),
+      bumpScale: track.surface === 'Mud' ? 0.09 : track.surface === 'Gravel' ? 0.055 : 0.012,
       roughness: palette.roadRoughness,
       metalness: palette.roadMetalness,
       polygonOffset: true,
@@ -863,9 +923,22 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
   roadMesh.receiveShadow = true;
   group.add(roadMesh);
 
+  const kerbCanvas = document.createElement('canvas');
+  kerbCanvas.width = 32; kerbCanvas.height = 64;
+  const kerbContext = kerbCanvas.getContext('2d');
+  if (kerbContext) {
+    kerbContext.fillStyle = '#d8dce0'; kerbContext.fillRect(0, 0, 32, 64);
+    kerbContext.fillStyle = '#bd4037'; kerbContext.fillRect(0, 0, 32, 32);
+  }
+  const kerbTexture = trackTex(new THREE.CanvasTexture(kerbCanvas));
+  kerbTexture.colorSpace = THREE.SRGBColorSpace;
+  kerbTexture.wrapT = THREE.RepeatWrapping;
+  kerbTexture.anisotropy = 4;
+  const paved = track.surface === 'Dry Asphalt' || track.surface === 'Wet Asphalt';
   const shoulderMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: palette.shoulderColor,
+      color: paved ? 0xffffff : palette.shoulderColor,
+      map: paved ? kerbTexture : trackTex(createSurfaceDetailTexture(track.surface, false)),
       roughness: 0.84,
       metalness: 0.05,
     })
@@ -1208,24 +1281,28 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       const bx = overviewCenter.x + Math.cos(angle) * radius;
       const bz = overviewCenter.z + Math.sin(angle) * radius;
 
+      const bw = 7 + rand() * 10;
+      const bd = 7 + rand() * 10;
+      const clearance = 65 + Math.hypot(bw, bd) * 0.5;
       let tooClose = false;
-      for (let s = 0; s < samples.length; s += 2) {
+      for (let s = 0; s < samples.length; s++) {
         const sp = samples[s].position;
-        if ((bx - sp.x) ** 2 + (bz - sp.z) ** 2 < 65 * 65) {
+        if ((bx - sp.x) ** 2 + (bz - sp.z) ** 2 < clearance * clearance) {
           tooClose = true;
           break;
         }
       }
       if (tooClose) continue;
 
-      const bw = 7 + rand() * 10;
-      const bd = 7 + rand() * 10;
-      const bh = track.archetype === 'Tokyo Loop' ? 16 + rand() * 38 : 10 + rand() * 22;
+      const bh = track.archetype === 'Tokyo Loop'
+        ? (placed % 8 === 0 ? 65 + rand() * 20 : 16 + rand() * 38)
+        : 10 + rand() * 22;
       dummy.position.set(bx, bh * 0.5 - 0.1, bz);
       dummy.rotation.set(0, rand() * 0.25, 0);
       dummy.scale.set(bw, bh, bd);
       dummy.updateMatrix();
       buildings.setMatrixAt(placed, dummy.matrix);
+      buildings.setColorAt(placed, new THREE.Color().setHSL(0.52 + rand() * 0.08, 0.08 + rand() * 0.08, 0.65 + rand() * 0.25));
 
       dummy.position.set(bx, bh - 0.55, bz);
       dummy.scale.set(bw + 0.18, 0.55, bd + 0.18);
@@ -1243,6 +1320,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     roofStrips.count = placed;
     midStrips.count = placed;
     buildings.instanceMatrix.needsUpdate = true;
+    if (buildings.instanceColor) buildings.instanceColor.needsUpdate = true;
     roofStrips.instanceMatrix.needsUpdate = true;
     midStrips.instanceMatrix.needsUpdate = true;
     buildings.computeBoundingSphere();

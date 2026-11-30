@@ -9,9 +9,21 @@ import { TRACK_BY_ID } from '@/game/data/tracks';
 import type { MatchSimulationResult, PlayerProfile } from '@/game/types/game';
 
 describe('completed game rules', () => {
-  it('awards exactly 20 XP for a win regardless of score', () => {
-    expect(computeMatchXp({ playerWon: true, totalPlayerPoints: 1200 } as unknown as MatchSimulationResult)).toBe(20);
-    expect(computeMatchXp({ playerWon: false } as MatchSimulationResult)).toBeLessThan(20);
+  it('awards exactly 15 XP for a win regardless of score', () => {
+    expect(computeMatchXp({ playerWon: true, playerTotalScore: 1200 } as MatchSimulationResult)).toBe(15);
+    expect(computeMatchXp({ playerWon: true, playerTotalScore: 1 } as MatchSimulationResult)).toBe(15);
+  });
+  it('awards no XP for a loss or draw', () => {
+    expect(computeMatchXp({ playerWon: false, playerTotalScore: 0, aiTotalScore: 100 } as MatchSimulationResult)).toBe(0);
+    expect(computeMatchXp({ playerWon: false, playerTotalScore: 100, aiTotalScore: 100 } as MatchSimulationResult)).toBe(0);
+  });
+  it.each([
+    ['Peaceful', 2500], ['Easy', 5000], ['Medium', 7500], ['Extreme', 10000], ['Impossible', 12500],
+  ] as const)('%s wins have a fixed cash reward of %i regardless of RQ', (difficulty, reward) => {
+    expect(generateRandomRaceScenario(difficulty, [], 175).cashRewardBase).toBe(reward);
+    const garage = Object.values(CAR_BY_ID).sort((a, b) => b.rq - a.rq).slice(0, 5)
+      .map((car, i) => ({ instanceId: `reward-${i}`, carId: car.id, engineLvl: 0, weightLvl: 0, chassisLvl: 0, acquiredAt: 0 }));
+    expect(generateRandomRaceScenario(difficulty, garage, 500).cashRewardBase).toBe(reward);
   });
   it('has 15 sequential stages per region with valid opponents within the stage cap', () => {
     const stages = getCampaignStages();

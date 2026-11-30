@@ -22,7 +22,7 @@ export interface DifficultyConfig {
   extremeSurfaceChance: number;
   drySurfaceChance: number;
   wetSurfaceChance: number;
-  cashMultiplier: number;
+  cashReward: number;
   bonusPackChance: number;
   bonusPackId?: string;
 }
@@ -39,7 +39,7 @@ export const DIFFICULTY_CONFIGS: DifficultyConfig[] = [
     extremeSurfaceChance: 0.05,
     drySurfaceChance: 0.8,
     wetSurfaceChance: 0.15,
-    cashMultiplier: 0.75,
+    cashReward: 2500,
     bonusPackChance: 0,
   },
   {
@@ -53,7 +53,7 @@ export const DIFFICULTY_CONFIGS: DifficultyConfig[] = [
     extremeSurfaceChance: 0.08,
     drySurfaceChance: 0.72,
     wetSurfaceChance: 0.2,
-    cashMultiplier: 1.0,
+    cashReward: 5000,
     bonusPackChance: 0.1,
     bonusPackId: 'plastics',
   },
@@ -68,7 +68,7 @@ export const DIFFICULTY_CONFIGS: DifficultyConfig[] = [
     extremeSurfaceChance: 0.14,
     drySurfaceChance: 0.64,
     wetSurfaceChance: 0.22,
-    cashMultiplier: 1.35,
+    cashReward: 7500,
     bonusPackChance: 0.25,
     bonusPackId: 'steel',
   },
@@ -83,7 +83,7 @@ export const DIFFICULTY_CONFIGS: DifficultyConfig[] = [
     extremeSurfaceChance: 0.16,
     drySurfaceChance: 0.58,
     wetSurfaceChance: 0.26,
-    cashMultiplier: 1.85,
+    cashReward: 10000,
     bonusPackChance: 0.45,
     bonusPackId: 'aluminum',
   },
@@ -98,11 +98,15 @@ export const DIFFICULTY_CONFIGS: DifficultyConfig[] = [
     extremeSurfaceChance: 0.2,
     drySurfaceChance: 0.5,
     wetSurfaceChance: 0.3,
-    cashMultiplier: 2.6,
+    cashReward: 12500,
     bonusPackChance: 0.65,
     bonusPackId: 'ceramic',
   },
 ];
+
+export function randomRaceWinReward(difficulty: DifficultyLevel): number {
+  return DIFFICULTY_CONFIGS.find((config) => config.level === difficulty)?.cashReward ?? 7500;
+}
 
 function scoreCarSuitability(car: CarSpec, track: Track): number {
   let score = car.rq;
@@ -305,7 +309,7 @@ export function generateRandomRaceScenario(
     aiTuning: distributeTuning(rollRandomOpponentUpgradeBudget(difficulty), track),
   }));
 
-  const cashRewardBase = Math.round((2400 + effectiveAvgRq * 65) * cfg.cashMultiplier);
+  const cashRewardBase = randomRaceWinReward(difficulty);
   const bonusPackId =
     cfg.bonusPackId && Math.random() < cfg.bonusPackChance ? cfg.bonusPackId : undefined;
 

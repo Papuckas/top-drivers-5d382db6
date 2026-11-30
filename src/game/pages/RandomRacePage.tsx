@@ -126,7 +126,7 @@ export const RandomRacePage: React.FC<RandomRacePageProps> = ({ onNavigate }) =>
                   Úroveň {idx + 1} · {cfg.level}
                 </span>
                 <span className="font-mono text-slate-300 tabular-nums">
-                  Odmena {cfg.cashMultiplier}× Cash
+                  Odmena {cfg.cashReward.toLocaleString('sk-SK')} Cash
                 </span>
               </div>
 

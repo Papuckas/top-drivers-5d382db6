@@ -58,7 +58,7 @@ export function getLevelProgress(totalXp: number): LevelProgressInfo {
 }
 
 export function computeMatchXp(result: MatchSimulationResult): number {
-  return result.playerWon ? 20 : 8;
+  return result.playerWon ? 15 : 0;
 }
 
 /**

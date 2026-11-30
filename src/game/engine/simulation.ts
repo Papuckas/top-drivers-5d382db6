@@ -17,6 +17,7 @@ import {
   TyreType,
 } from '../types/game';
 import { computeMatchXp } from './progression';
+import { randomRaceWinReward } from './randomizer';
 
 const TYRE_SURFACE_MATRIX: Record<TyreType, Record<SurfaceType, number>> = {
   Slick: {
@@ -711,7 +712,10 @@ export function simulateMatch(
   const playerWon = playerTotalScore > aiTotalScore;
 
   // Cash earned: full reward on win, zero cash reward on loss/draw
-  const cashEarned = playerWon ? scenario.cashRewardBase : 0;
+  const winReward = scenario.mode === 'random_race'
+    ? randomRaceWinReward(scenario.difficulty ?? 'Medium')
+    : scenario.cashRewardBase;
+  const cashEarned = playerWon ? winReward : 0;
 
   const partialResult: MatchSimulationResult = {
     scenarioId: scenario.id,
