@@ -125,8 +125,8 @@ function computeRarityForRq(rq: number): RarityTier {
   if (rq <= 29) return 'Uncommon';
   if (rq <= 39) return 'Rare';
   if (rq <= 49) return 'Super Rare';
-  if (rq <= 64) return 'Ultra Rare';
-  if (rq <= 79) return 'Epic';
+  if (rq <= 69) return 'Ultra Rare';
+  if (rq <= 89) return 'Epic';
   return 'Legendary';
 }
 
@@ -145,7 +145,7 @@ function buildInitialMockJson(targetCount = 1050): CarSpec[] {
     );
     const editionLabel = editionCycle > 0 ? ` Mk${editionCycle + 1}` : '';
 
-    const nextRq = Math.max(10, Math.min(115, base.rq + trim.rqDelta + editionCycle));
+    const nextRq = Math.max(10, Math.min(120, base.rq + trim.rqDelta + editionCycle));
     const nextYear = Math.max(1960, Math.min(2026, base.year + trim.yearDelta + editionCycle));
     const nextTopSpeed = Math.max(65, Number((base.topSpeedMph + trim.topSpeedDelta).toFixed(1)));
     const nextAccel = Math.max(1.6, Number((base.accel0to60 + trim.accelDelta).toFixed(2)));
