@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import React, { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
   Camera,
+  ChevronRight,
   Compass,
   Eye,
   EyeOff,
@@ -17,21 +18,21 @@ import {
   Video,
   Volume2,
   VolumeX,
-} from 'lucide-react';
-import { formatAccel0to100, formatSpeed, RARITY_COLORS } from '../data/cars';
-import { SURFACE_LABELS_SK } from '../data/tracks';
-import { soundEngine } from '../engine/audio';
-import { CarRig3D, createCarModel3D } from '../engine/race3d/carModels';
+} from "lucide-react";
+import { RARITY_COLORS } from "../data/cars";
+import { SURFACE_LABELS_SK } from "../data/tracks";
+import { soundEngine } from "../engine/audio";
+import { CarRig3D, createCarModel3D } from "../engine/race3d/carModels";
 import {
   BuiltTrack3D,
   buildTrack3D,
   getTimeOfDayLighting,
   TimeOfDay,
-} from '../engine/race3d/trackBuilder';
-import { PlayerSettings, RoundSimulationResult } from '../types/game';
-import { CarIllustration } from './CarIllustration';
+} from "../engine/race3d/trackBuilder";
+import { PlayerSettings, RoundSimulationResult } from "../types/game";
+import { CarIllustration } from "./CarIllustration";
 
-type CameraMode = 'chase' | 'tv' | 'top' | 'overview';
+type CameraMode = "chase" | "tv" | "top" | "overview";
 
 interface TelemetrySnapshot {
   playerSpeedKmh: number;
@@ -47,7 +48,7 @@ interface TelemetrySnapshot {
   playerBraking: boolean;
   playerFinished: boolean;
   aiFinished: boolean;
-  tallyFactor: number; // 0..1 rolling count-up once first car finishes
+  tallyFactor: number;
 }
 
 interface RaceCanvasProps {
@@ -59,16 +60,16 @@ interface RaceCanvasProps {
 }
 
 const CAMERA_MODES: { id: CameraMode; label: string; icon: React.ReactNode }[] = [
-  { id: 'chase', label: 'Za autom', icon: <Video className="w-3.5 h-3.5" /> },
-  { id: 'tv', label: 'TV Kamera', icon: <Camera className="w-3.5 h-3.5" /> },
-  { id: 'top', label: 'Zhora', icon: <Eye className="w-3.5 h-3.5" /> },
-  { id: 'overview', label: 'Celá mapa', icon: <Compass className="w-3.5 h-3.5" /> },
+  { id: "chase", label: "Za autom", icon: <Video className="w-3.5 h-3.5" /> },
+  { id: "tv", label: "TV Kamera", icon: <Camera className="w-3.5 h-3.5" /> },
+  { id: "top", label: "Zhora", icon: <Eye className="w-3.5 h-3.5" /> },
+  { id: "overview", label: "Celá mapa", icon: <Compass className="w-3.5 h-3.5" /> },
 ];
 
 const TIME_MODES: { id: TimeOfDay; label: string; icon: React.ReactNode }[] = [
-  { id: 'day', label: 'Deň', icon: <Sun className="w-3.5 h-3.5" /> },
-  { id: 'sunset', label: 'Západ', icon: <Sunset className="w-3.5 h-3.5" /> },
-  { id: 'night', label: 'Noc', icon: <Moon className="w-3.5 h-3.5" /> },
+  { id: "day", label: "Deň", icon: <Sun className="w-3.5 h-3.5" /> },
+  { id: "sunset", label: "Západ", icon: <Sunset className="w-3.5 h-3.5" /> },
+  { id: "night", label: "Noc", icon: <Moon className="w-3.5 h-3.5" /> },
 ];
 
 // Pre-allocated scratch math objects (zero GC allocations inside render loop)
@@ -87,7 +88,6 @@ const _sideVec = new THREE.Vector3();
 const _tirePos = new THREE.Vector3();
 const _tireSide = new THREE.Vector3();
 const _backDir = new THREE.Vector3();
-const _steerQuat = new THREE.Quaternion();
 
 const _slalomStateP = { curv: 0, handbrake: false };
 const _slalomStateA = { curv: 0, handbrake: false };
@@ -97,25 +97,18 @@ function smoothStep(t: number): number {
   return c * c * (3 - 2 * c);
 }
 
-/**
- * Out-and-back Slalom Test course:
- * - 6 cones per lane at z = [-52, -32, -12, 8, 28, 48] along laneCenter = ±3.5
- * - Outbound (0..0.445): z = -80 -> +64 weaving cleanly past all 6 cones
- * - Handbrake J-Turn (0.445..0.555): compact 180-degree spin-turn at z = +64..+73.5 inside own lane
- * - Return (0.555..1): z = +64 -> -80 weaving back through the exact same 6 cones to Start/Finish gate at z = -80
- */
 function sampleSlalomCourse(
   prog: number,
   laneSign: 1 | -1,
   outPos: THREE.Vector3,
   outQuat: THREE.Quaternion,
   outFwd: THREE.Vector3,
-  outState: { curv: number; handbrake: boolean }
+  outState: { curv: number; handbrake: boolean },
 ): void {
   const p = Math.max(0, Math.min(1, prog));
   const laneCenter = laneSign * 3.5;
   const amp = 1.62;
-  const k = Math.PI / 20; // cones spaced every 20m (-52, -32, -12, 8, 28, 48)
+  const k = Math.PI / 20;
   const pTurnStart = 0.445;
   const pTurnEnd = 0.555;
 
@@ -125,7 +118,7 @@ function sampleSlalomCourse(
 
   if (p <= pTurnStart) {
     const u = p / pTurnStart;
-    z = -80 + u * 144; // -80 -> +64
+    z = -80 + u * 144;
     const rampIn = smoothStep((z - -70) / 14);
     const rampOut = smoothStep((62 - z) / 10);
     const ramp = Math.min(rampIn, rampOut);
@@ -139,9 +132,8 @@ function sampleSlalomCourse(
   } else if (p < pTurnEnd) {
     const u = (p - pTurnStart) / (pTurnEnd - pTurnStart);
     const swing = Math.sin(u * Math.PI);
-    z = 64 + swing * 9.5; // stays inside turnaround box (64..73.5)
-    x = laneCenter + laneSign * swing * 1.45; // swings outward, never crossing x = 0
-    // Car pivots 180 deg with realistic handbrake oversteer tail-out slip
+    z = 64 + swing * 9.5;
+    x = laneCenter + laneSign * swing * 1.45;
     const baseTurn = smoothStep(u) * Math.PI;
     const slipAngle = 0.56 * swing;
     yaw = -laneSign * (baseTurn + slipAngle);
@@ -150,14 +142,12 @@ function sampleSlalomCourse(
     outState.handbrake = true;
   } else {
     const u = (p - pTurnEnd) / (1 - pTurnEnd);
-    z = 64 - u * 144; // +64 -> -80 (back across Start/Finish gate!)
+    z = 64 - u * 144;
     const rampIn = smoothStep((62 - z) / 10);
     const rampOut = smoothStep((z - -70) / 14);
     const ramp = Math.min(rampIn, rampOut);
     const phase = (z + 62) * k;
-    // Opposite side of each cone on the return pass
     x = laneCenter - Math.sin(phase) * amp * ramp;
-    // Moving in -Z direction: dx/ds = (dx/dz)*(-1) = +cos(phase)*k*amp*ramp
     const dxDs = Math.cos(phase) * k * amp * ramp;
     yaw = Math.atan2(dxDs, -1);
     outFwd.set(Math.sin(yaw), 0, Math.cos(yaw)).normalize();
@@ -170,8 +160,8 @@ function sampleSlalomCourse(
 }
 
 function interpolateTimeline(
-  timeline: RoundSimulationResult['timeline'],
-  tNorm: number
+  timeline: RoundSimulationResult["timeline"],
+  tNorm: number,
 ): { playerProg: number; aiProg: number; playerSpeedMs: number; aiSpeedMs: number } {
   if (timeline.length === 0) {
     return { playerProg: 0, aiProg: 0, playerSpeedMs: 0, aiSpeedMs: 0 };
@@ -194,13 +184,13 @@ function interpolateTimeline(
 
 function detectSoftwareWebGL(): boolean {
   try {
-    const probe = document.createElement('canvas');
-    const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+    const probe = document.createElement("canvas");
+    const gl = probe.getContext("webgl2") || probe.getContext("webgl");
     if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const rendererStr = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '') : '';
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    const rendererStr = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? "") : "";
     const isSoft = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(rendererStr);
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
     return isSoft;
   } catch {
     return false;
@@ -218,10 +208,11 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
   const [uiTNorm, setUiTNorm] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [speedMult, setSpeedMult] = useState<1 | 2>(1);
-  const [cameraMode, setCameraMode] = useState<CameraMode>('tv');
-  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('day');
+  const [cameraMode, setCameraMode] = useState<CameraMode>("tv");
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("day");
   const [localSoundEnabled, setLocalSoundEnabled] = useState<boolean>(settings.soundEnabled);
   const [hudHidden, setHudHidden] = useState<boolean>(false);
+  const [contextLost, setContextLost] = useState<boolean>(false);
   const [playerImgFailed, setPlayerImgFailed] = useState(false);
   const [aiImgFailed, setAiImgFailed] = useState(false);
   const [telemetry, setTelemetry] = useState<TelemetrySnapshot>({
@@ -241,7 +232,6 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     tallyFactor: 0,
   });
 
-  // Mutable live state ref read directly by the Three.js loop
   const liveRef = useRef({
     round,
     settings,
@@ -251,8 +241,8 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     tNorm: 0,
     isPlaying: true,
     speedMult: 1 as 1 | 2,
-    cameraMode: 'tv' as CameraMode,
-    timeOfDay: 'day' as TimeOfDay,
+    cameraMode: "tv" as CameraMode,
+    timeOfDay: "day" as TimeOfDay,
     hasNotifiedFinish: false,
     snapCamera: true,
     orbitYawOffset: 0.45,
@@ -286,7 +276,6 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     setLocalSoundEnabled(settings.soundEnabled);
   }, [settings.soundEnabled]);
 
-  // Active Three.js scene entity holders
   const sceneObjectsRef = useRef<{
     renderer: THREE.WebGLRenderer;
     scene: THREE.Scene;
@@ -317,12 +306,12 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     sunLight.intensity = preset.sunIntensity;
     const center = track3D ? track3D.overviewCenter : _worldUp;
     sunLight.position.set(
-      center.x + (mode === 'sunset' ? -88 : 65),
+      center.x + (mode === "sunset" ? -88 : 65),
       center.y + preset.sunElevation,
-      center.z + 52
+      center.z + 52,
     );
 
-    const isNight = mode === 'night';
+    const isNight = mode === "night";
     track3D?.setTimeOfDay(mode);
     playerCar?.setNightMode(isNight);
     aiCar?.setNightMode(isNight);
@@ -340,7 +329,6 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     applySceneTimeOfDay(mode, liveRef.current.round.track.surface);
   };
 
-  // Initialize Three.js Renderer, Lighting & Render Loop once
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
@@ -348,7 +336,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     const isSoftwareGl = detectSoftwareWebGL();
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
+      powerPreference: "high-performance",
     });
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -356,19 +344,28 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     renderer.toneMappingExposure = 1.12;
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.domElement.style.display = 'block';
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
 
     container.appendChild(renderer.domElement);
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      setContextLost(true);
+    };
+    const onContextRestored = () => {
+      setContextLost(false);
+    };
+    renderer.domElement.addEventListener("webglcontextlost", onContextLost);
+    renderer.domElement.addEventListener("webglcontextrestored", onContextRestored);
 
     const scene = new THREE.Scene();
     const initW = Math.max(container.clientWidth, 320);
     const initH = Math.max(container.clientHeight, 240);
-    const camera = new THREE.PerspectiveCamera(48, initW / initH, 0.4, 520);
+    const camera = new THREE.PerspectiveCamera(47, initW / initH, 0.4, 520);
     renderer.setSize(initW, initH, false);
 
-    // Procedural Studio / Outdoor PMREM Environment
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     const envRT = pmrem.fromScene(roomEnv, 0.04);
@@ -417,7 +414,6 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     });
     ro.observe(container);
 
-    // Pointer drag & wheel for interactive map orbit
     let isDragging = false;
     let lastX = 0;
     let lastY = 0;
@@ -435,7 +431,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
       liveRef.current.orbitYawOffset -= dx * 0.008;
       liveRef.current.orbitPitchOffset = Math.max(
         0.25,
-        Math.min(1.25, liveRef.current.orbitPitchOffset + dy * 0.006)
+        Math.min(1.25, liveRef.current.orbitPitchOffset + dy * 0.006),
       );
     };
     const onPointerUp = () => {
@@ -445,20 +441,18 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
       e.preventDefault();
       liveRef.current.orbitZoom = Math.max(
         0.55,
-        Math.min(1.75, liveRef.current.orbitZoom + e.deltaY * 0.0008)
+        Math.min(1.75, liveRef.current.orbitZoom + e.deltaY * 0.0008),
       );
     };
     const domEl = renderer.domElement;
-    domEl.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    domEl.addEventListener('wheel', onWheel, { passive: false });
+    domEl.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    domEl.addEventListener("wheel", onWheel, { passive: false });
 
     const gl = renderer.getContext() as WebGL2RenderingContext;
     const hasSync =
-      isSoftwareGl &&
-      typeof gl.fenceSync === 'function' &&
-      typeof gl.clientWaitSync === 'function';
+      isSoftwareGl && typeof gl.fenceSync === "function" && typeof gl.clientWaitSync === "function";
 
     let disposed = false;
     let rafId = 0;
@@ -511,10 +505,8 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
       const state = liveRef.current;
       state.elapsedTime += dt;
 
-      // Slower readable default pace (~11.5s at 1x, ~5.75s at 2x)
       const durationSec = 11.5 / (state.settings.animSpeed * state.speedMult);
 
-      // Advance simulation progress
       if (state.isPlaying && state.tNorm < 1) {
         state.tNorm = Math.min(1, state.tNorm + dt / durationSec);
 
@@ -524,9 +516,9 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           setUiTNorm(1);
           if (!state.hasNotifiedFinish) {
             state.hasNotifiedFinish = true;
-            if (state.round.winner === 'player') {
+            if (state.round.winner === "player") {
               soundEngine.playVictory(state.settings.soundEnabled);
-            } else if (state.round.winner === 'ai') {
+            } else if (state.round.winner === "ai") {
               soundEngine.playDefeat(state.settings.soundEnabled);
             }
             if (state.autoPlay && state.onRoundComplete) {
@@ -538,7 +530,6 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
         }
       }
 
-      // Advance live rolling score tally once started (keeps running smoothly even after tNorm=1)
       if (state.tallyActive && state.tallyElapsed < 0.85) {
         state.tallyElapsed = Math.min(0.85, state.tallyElapsed + dt);
       }
@@ -548,10 +539,9 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
         const { track3D, playerCar, aiCar } = objs;
         const { playerProg, aiProg, playerSpeedMs, aiSpeedMs } = interpolateTimeline(
           state.round.timeline,
-          state.tNorm
+          state.tNorm,
         );
 
-        // Trigger live score tally as soon as the FIRST car crosses the finish line (or race ends on DNF)
         const pReachedFinish = !state.round.playerDnf && playerProg >= 0.998;
         const aReachedFinish = !state.round.aiDnf && aiProg >= 0.998;
         if (!state.tallyActive && (pReachedFinish || aReachedFinish || state.tNorm >= 0.999)) {
@@ -559,11 +549,10 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           state.tallyElapsed = 0;
         }
 
-        // Physical race duration for accurate live G telemetry
         const maxRaceSec = Math.max(
           state.round.playerDnf ? state.round.aiTime : state.round.playerTime,
           state.round.aiDnf ? state.round.playerTime : state.round.aiTime,
-          4
+          4,
         );
 
         const targetPSpeedMs = state.isPlaying && !pReachedFinish ? Math.max(0, playerSpeedMs) : 0;
@@ -572,14 +561,16 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
         state.pSpeedMs = THREE.MathUtils.damp(state.pSpeedMs, targetPSpeedMs, 14, dt);
         state.aSpeedMs = THREE.MathUtils.damp(state.aSpeedMs, targetASpeedMs, 14, dt);
 
-        // Longitudinal acceleration from physical simulation timeline lookahead
         const eps = 0.008;
         const sPrev = interpolateTimeline(state.round.timeline, Math.max(0, state.tNorm - eps));
         const sNext = interpolateTimeline(state.round.timeline, Math.min(1, state.tNorm + eps));
-        const dTNorm = Math.max(0.002, Math.min(1, state.tNorm + eps) - Math.max(0, state.tNorm - eps));
+        const dTNorm = Math.max(
+          0.002,
+          Math.min(1, state.tNorm + eps) - Math.max(0, state.tNorm - eps),
+        );
         const dtSimSec = Math.max(0.02, dTNorm * maxRaceSec);
 
-        const isSlalom = state.round.track.archetype === 'Slalom Test';
+        const isSlalom = state.round.track.archetype === "Slalom Test";
         if (isSlalom) {
           sampleSlalomCourse(playerProg, 1, _pPos, _pQuat, _pFwd, _slalomStateP);
           sampleSlalomCourse(aiProg, -1, _aPos, _aQuat, _aFwd, _slalomStateA);
@@ -592,7 +583,6 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           track3D.sampleAtProgress(aiProg, -2.2, _aPos, _aQuat, _aFwd);
         }
 
-        // Curvature & G-Forces (including slalom weave & handbrake U-turn lateral acceleration)
         const pCurv3d = isSlalom ? _slalomStateP.curv : track3D.getCurvatureAtProgress(playerProg);
         const aCurv3d = isSlalom ? _slalomStateA.curv : track3D.getCurvatureAtProgress(aiProg);
         const realScale = track3D.totalLength / Math.max(100, state.round.track.distanceMeters);
@@ -610,34 +600,80 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
         const rawPLatG = (state.pSpeedMs * state.pSpeedMs * pCurvReal) / 9.81;
         const rawALatG = (state.aSpeedMs * state.aSpeedMs * aCurvReal) / 9.81;
 
-        state.pLongG = THREE.MathUtils.damp(state.pLongG, Math.max(-1.8, Math.min(1.6, rawPLongG)), 10, dt);
-        state.pLatG = THREE.MathUtils.damp(state.pLatG, Math.max(-2.1, Math.min(2.1, rawPLatG)), 10, dt);
-        state.aLongG = THREE.MathUtils.damp(state.aLongG, Math.max(-1.8, Math.min(1.6, rawALongG)), 10, dt);
-        state.aLatG = THREE.MathUtils.damp(state.aLatG, Math.max(-2.1, Math.min(2.1, rawALatG)), 10, dt);
+        state.pLongG = THREE.MathUtils.damp(
+          state.pLongG,
+          Math.max(-1.8, Math.min(1.6, rawPLongG)),
+          10,
+          dt,
+        );
+        state.pLatG = THREE.MathUtils.damp(
+          state.pLatG,
+          Math.max(-2.1, Math.min(2.1, rawPLatG)),
+          10,
+          dt,
+        );
+        state.aLongG = THREE.MathUtils.damp(
+          state.aLongG,
+          Math.max(-1.8, Math.min(1.6, rawALongG)),
+          10,
+          dt,
+        );
+        state.aLatG = THREE.MathUtils.damp(
+          state.aLatG,
+          Math.max(-2.1, Math.min(2.1, rawALatG)),
+          10,
+          dt,
+        );
 
         const pBraking =
-          state.isPlaying &&
-          !pReachedFinish &&
-          (state.pLongG < -0.16 || _slalomStateP.handbrake);
+          state.isPlaying && !pReachedFinish && (state.pLongG < -0.16 || _slalomStateP.handbrake);
         const aBraking =
-          state.isPlaying &&
-          !aReachedFinish &&
-          (state.aLongG < -0.16 || _slalomStateA.handbrake);
+          state.isPlaying && !aReachedFinish && (state.aLongG < -0.16 || _slalomStateA.handbrake);
+
         playerCar.setBraking(pBraking || (state.tNorm > 0.96 && state.pSpeedMs > 1));
         aiCar.setBraking(aBraking || (state.tNorm > 0.96 && state.aSpeedMs > 1));
 
-        // Subtle chassis squat/dive (X) and cornering body roll (Z)
-        playerCar.chassisGroup.rotation.x = THREE.MathUtils.damp(playerCar.chassisGroup.rotation.x, THREE.MathUtils.clamp(-state.pLongG * 0.045, -0.065, 0.065), 9, dt);
-        playerCar.chassisGroup.rotation.z = THREE.MathUtils.damp(playerCar.chassisGroup.rotation.z, THREE.MathUtils.clamp(-state.pLatG * 0.055, -0.09, 0.09), 9, dt);
-        aiCar.chassisGroup.rotation.x = THREE.MathUtils.damp(aiCar.chassisGroup.rotation.x, THREE.MathUtils.clamp(-state.aLongG * 0.045, -0.065, 0.065), 9, dt);
-        aiCar.chassisGroup.rotation.z = THREE.MathUtils.damp(aiCar.chassisGroup.rotation.z, THREE.MathUtils.clamp(-state.aLatG * 0.055, -0.09, 0.09), 9, dt);
+        // Front wheel steering & exhaust boost flash on hard acceleration
+        playerCar.setSteering?.(-pCurv3d * 4.5);
+        aiCar.setSteering?.(-aCurv3d * 4.5);
+        playerCar.setBoostFlash?.(
+          state.isPlaying && !pReachedFinish && state.pLongG > 0.52 && state.pSpeedMs > 6,
+        );
+        aiCar.setBoostFlash?.(
+          state.isPlaying && !aReachedFinish && state.aLongG > 0.52 && state.aSpeedMs > 6,
+        );
+
+        // Suspension pitch (squat/dive) & cornering body roll
+        playerCar.chassisGroup.rotation.x = THREE.MathUtils.damp(
+          playerCar.chassisGroup.rotation.x,
+          THREE.MathUtils.clamp(-state.pLongG * 0.048, -0.07, 0.07),
+          9,
+          dt,
+        );
+        playerCar.chassisGroup.rotation.z = THREE.MathUtils.damp(
+          playerCar.chassisGroup.rotation.z,
+          THREE.MathUtils.clamp(-state.pLatG * 0.06, -0.095, 0.095),
+          9,
+          dt,
+        );
+        aiCar.chassisGroup.rotation.x = THREE.MathUtils.damp(
+          aiCar.chassisGroup.rotation.x,
+          THREE.MathUtils.clamp(-state.aLongG * 0.048, -0.07, 0.07),
+          9,
+          dt,
+        );
+        aiCar.chassisGroup.rotation.z = THREE.MathUtils.damp(
+          aiCar.chassisGroup.rotation.z,
+          THREE.MathUtils.clamp(-state.aLatG * 0.06, -0.095, 0.095),
+          9,
+          dt,
+        );
 
         playerCar.root.position.copy(_pPos);
         playerCar.root.quaternion.copy(_pQuat);
         aiCar.root.position.copy(_aPos);
         aiCar.root.quaternion.copy(_aQuat);
 
-        // Spin wheels based on distance delta
         const pDelta = Math.max(0, playerProg - state.prevPlayerProg);
         const aDelta = Math.max(0, aiProg - state.prevAiProg);
         state.prevPlayerProg = playerProg;
@@ -654,15 +690,10 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           aiCar.wheels[i].rotation.x += aSpin;
         }
 
-        // Tire tracks (braking, hard cornering, handbrake turn, launch, or Mud/Gravel/Snow/Ice) & rear wheel spray
         const surface = state.round.track.surface;
         const softSurface =
-          surface === 'Mud' ||
-          surface === 'Gravel' ||
-          surface === 'Snow' ||
-          surface === 'Ice';
+          surface === "Mud" || surface === "Gravel" || surface === "Snow" || surface === "Ice";
 
-        // Update continuous Web Audio engine, tire screech & braking soundscape
         soundEngine.updateRaceAudio({
           enabled: state.settings.soundEnabled,
           playing: state.isPlaying,
@@ -693,25 +724,23 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
             _tireSide.crossVectors(_worldUp, _pFwd).normalize();
             _backDir.copy(_pFwd).negate();
 
-            // Left rear tire contact
             _tirePos
               .copy(_pPos)
               .addScaledVector(_pFwd, playerCar.rearWheelZ)
               .addScaledVector(_tireSide, -playerCar.rearWheelX);
             _tirePos.y += 0.035;
             track3D.stampTireMark(_tirePos, _pQuat, 0.95);
-            if (softSurface || surface === 'Wet Asphalt' || pBraking) {
+            if (softSurface || surface === "Wet Asphalt" || pBraking) {
               track3D.emitWheelSpray(_tirePos, _backDir);
             }
 
-            // Right rear tire contact
             _tirePos
               .copy(_pPos)
               .addScaledVector(_pFwd, playerCar.rearWheelZ)
               .addScaledVector(_tireSide, playerCar.rearWheelX);
             _tirePos.y += 0.035;
             track3D.stampTireMark(_tirePos, _pQuat, 0.95);
-            if (softSurface || surface === 'Wet Asphalt' || pBraking) {
+            if (softSurface || surface === "Wet Asphalt" || pBraking) {
               track3D.emitWheelSpray(_tirePos, _backDir);
             }
           }
@@ -739,7 +768,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
               .addScaledVector(_tireSide, -aiCar.rearWheelX);
             _tirePos.y += 0.035;
             track3D.stampTireMark(_tirePos, _aQuat, 0.95);
-            if (softSurface || surface === 'Wet Asphalt' || aBraking) {
+            if (softSurface || surface === "Wet Asphalt" || aBraking) {
               track3D.emitWheelSpray(_tirePos, _backDir);
             }
 
@@ -749,7 +778,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
               .addScaledVector(_tireSide, aiCar.rearWheelX);
             _tirePos.y += 0.035;
             track3D.stampTireMark(_tirePos, _aQuat, 0.95);
-            if (softSurface || surface === 'Wet Asphalt' || aBraking) {
+            if (softSurface || surface === "Wet Asphalt" || aBraking) {
               track3D.emitWheelSpray(_tirePos, _backDir);
             }
           }
@@ -757,24 +786,18 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
 
         track3D.updateEffects(dt);
 
-        // Animate glowing blue dot & floating YOU badge above player's roof
-        if (playerCar.markerGroup && playerCar.haloMesh) {
+        // Gentle hover on clean TY telemetry badge
+        if (playerCar.markerGroup) {
           const baseRoofY =
-            state.round.playerCar.bodyType === 'SUV' ||
-            state.round.playerCar.bodyType === 'Pickup'
-              ? 2.55
-              : 2.2;
-          playerCar.markerGroup.position.y =
-            baseRoofY + Math.sin(state.elapsedTime * 3.4) * 0.14;
-          const haloScale = 1 + Math.sin(state.elapsedTime * 4.2) * 0.16;
-          playerCar.haloMesh.scale.setScalar(haloScale);
+            state.round.playerCar.bodyType === "SUV" || state.round.playerCar.bodyType === "Pickup"
+              ? 2.48
+              : 2.1;
+          playerCar.markerGroup.position.y = baseRoofY + Math.sin(state.elapsedTime * 3.2) * 0.1;
         }
 
-        // DNF visual warning state
         const pIsDnf =
           state.round.playerDnf && playerProg >= state.round.playerDnfAtProgress - 0.01;
-        const aIsDnf =
-          state.round.aiDnf && aiProg >= state.round.aiDnfAtProgress - 0.01;
+        const aIsDnf = state.round.aiDnf && aiProg >= state.round.aiDnfAtProgress - 0.01;
 
         if (playerCar.dnfBeacon) {
           playerCar.dnfBeacon.visible = pIsDnf;
@@ -785,38 +808,44 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           if (aIsDnf) aiCar.dnfBeacon.rotation.y += dt * 3;
         }
 
-        // Anchor midpoint tightly to the player's car if the opponent falls far behind/ahead
         const carGap = _pPos.distanceTo(_aPos);
         _midPos.lerpVectors(_pPos, _aPos, carGap < 22 ? 0.35 : 0.08);
         if (track3D.weather) {
           track3D.weather.update(dt, _pPos.x, _pPos.z);
         }
 
-        // Compute target camera position & look-at (primarily anchored on Player's car!)
+        // Speed-reactive camera FOV widening for visceral sense of velocity
+        const speedNorm = Math.min(1, state.pSpeedMs / 75);
+        const targetFov =
+          state.cameraMode === "chase"
+            ? 47 + speedNorm * 8.5
+            : state.cameraMode === "tv"
+              ? 45 + speedNorm * 4.5
+              : 47;
+        if (Math.abs(camera.fov - targetFov) > 0.05) {
+          camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 5, dt);
+          camera.updateProjectionMatrix();
+        }
+
+        // Target camera position & look-at (keeping TV lateral zoom capped for corridor clearance)
         const zoom = state.orbitZoom;
-        if (state.cameraMode === 'chase') {
+        if (state.cameraMode === "chase") {
           _sideVec.crossVectors(_worldUp, _pFwd).normalize();
           _desiredCamPos
             .copy(_pPos)
-            .addScaledVector(_pFwd, -15.5 * zoom)
-            .addScaledVector(_sideVec, -1.8)
-            .addScaledVector(_worldUp, 6.8 * zoom);
-          _desiredLookAt
-            .copy(_pPos)
-            .addScaledVector(_pFwd, 8.5)
-            .addScaledVector(_worldUp, 1.3);
-        } else if (state.cameraMode === 'tv') {
+            .addScaledVector(_pFwd, -14.2 * zoom)
+            .addScaledVector(_sideVec, -1.5)
+            .addScaledVector(_worldUp, 6.2 * zoom);
+          _desiredLookAt.copy(_pPos).addScaledVector(_pFwd, 9.0).addScaledVector(_worldUp, 1.25);
+        } else if (state.cameraMode === "tv") {
           _sideVec.crossVectors(_worldUp, _pFwd).normalize();
           _desiredCamPos
             .copy(_pPos)
             .addScaledVector(_sideVec, 24 * Math.min(zoom, 1.5))
             .addScaledVector(_pFwd, 10 * Math.min(zoom, 1.5))
             .addScaledVector(_worldUp, 14 * zoom);
-          _desiredLookAt
-            .copy(_pPos)
-            .addScaledVector(_pFwd, 4.5)
-            .addScaledVector(_worldUp, 1.1);
-        } else if (state.cameraMode === 'top') {
+          _desiredLookAt.copy(_pPos).addScaledVector(_pFwd, 4.5).addScaledVector(_worldUp, 1.1);
+        } else if (state.cameraMode === "top") {
           _desiredCamPos
             .copy(_pPos)
             .addScaledVector(_worldUp, 44 * zoom)
@@ -829,7 +858,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           _desiredCamPos.set(
             track3D.overviewCenter.x + Math.cos(yaw) * Math.cos(pitch) * dist,
             track3D.overviewCenter.y + Math.sin(pitch) * dist,
-            track3D.overviewCenter.z + Math.sin(yaw) * Math.cos(pitch) * dist
+            track3D.overviewCenter.z + Math.sin(yaw) * Math.cos(pitch) * dist,
           );
           _desiredLookAt.copy(track3D.overviewCenter);
         }
@@ -839,24 +868,24 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           _currentLookAt.copy(_desiredLookAt);
           state.snapCamera = false;
         } else {
-          const dampLambda = state.cameraMode === 'overview' ? 8 : 6.5;
+          const dampLambda = state.cameraMode === "overview" ? 8 : 6.5;
           camera.position.x = THREE.MathUtils.damp(
             camera.position.x,
             _desiredCamPos.x,
             dampLambda,
-            dt
+            dt,
           );
           camera.position.y = THREE.MathUtils.damp(
             camera.position.y,
             _desiredCamPos.y,
             dampLambda,
-            dt
+            dt,
           );
           camera.position.z = THREE.MathUtils.damp(
             camera.position.z,
             _desiredCamPos.z,
             dampLambda,
-            dt
+            dt,
           );
 
           _currentLookAt.x = THREE.MathUtils.damp(_currentLookAt.x, _desiredLookAt.x, 8, dt);
@@ -865,32 +894,32 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
         }
         camera.lookAt(_currentLookAt);
 
-        // Throttled React HUD sync (~20fps)
         const uiMinMs = 1000 / Math.min(24, state.settings.fps);
         if (now - state.lastUiSyncMs >= uiMinMs) {
           state.lastUiSyncMs = now;
           const totalPlayerG = Math.hypot(state.pLongG, state.pLatG);
           const totalAiG = Math.hypot(state.aLongG, state.aLatG);
-          const gripFactor = surface === 'Dry Asphalt' ? 1.0 : surface === 'Wet Asphalt' ? 0.68 : 0.48;
+          const gripFactor =
+            surface === "Dry Asphalt" ? 1.0 : surface === "Wet Asphalt" ? 0.68 : 0.48;
           const absActive =
             state.round.playerCar.hasAbs &&
             pBraking &&
-            (state.pLongG < -0.22 || surface !== 'Dry Asphalt');
+            (state.pLongG < -0.22 || surface !== "Dry Asphalt");
           const espActive =
             state.round.playerCar.hasTc &&
             state.isPlaying &&
             ((Math.abs(state.pLatG) > 0.52 * gripFactor && state.pSpeedMs > 8) ||
-              (playerProg < 0.08 && surface !== 'Dry Asphalt' && state.pSpeedMs > 2));
+              (playerProg < 0.08 && surface !== "Dry Asphalt" && state.pSpeedMs > 2));
 
           const aiAbsActive =
             state.round.aiCar.hasAbs &&
             aBraking &&
-            (state.aLongG < -0.22 || surface !== 'Dry Asphalt');
+            (state.aLongG < -0.22 || surface !== "Dry Asphalt");
           const aiEspActive =
             state.round.aiCar.hasTc &&
             state.isPlaying &&
             ((Math.abs(state.aLatG) > 0.52 * gripFactor && state.aSpeedMs > 8) ||
-              (aiProg < 0.08 && surface !== 'Dry Asphalt' && state.aSpeedMs > 2));
+              (aiProg < 0.08 && surface !== "Dry Asphalt" && state.aSpeedMs > 2));
 
           const tallyFactor = state.tallyActive ? Math.min(1, state.tallyElapsed / 0.85) : 0;
           const liveP = Math.round(state.round.playerPoints * tallyFactor);
@@ -922,7 +951,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
       }
 
       renderer.render(scene, camera);
-      container.dataset['sceneReady'] = 'true';
+      container.dataset["sceneReady"] = "true";
       afterDraw(tick);
     };
 
@@ -935,10 +964,12 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
       clearTimeout(autoAdvanceTimerId);
       ro.disconnect();
 
-      domEl.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      domEl.removeEventListener('wheel', onWheel);
+      domEl.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      domEl.removeEventListener("wheel", onWheel);
+      domEl.removeEventListener("webglcontextlost", onContextLost);
+      domEl.removeEventListener("webglcontextrestored", onContextRestored);
 
       if (sceneObjectsRef.current) {
         sceneObjectsRef.current.track3D?.dispose();
@@ -954,7 +985,6 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     };
   }, []);
 
-  // Build / swap the 3D Track + BodyType cars whenever round changes
   useEffect(() => {
     const objs = sceneObjectsRef.current;
     if (!objs) return;
@@ -978,13 +1008,13 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
       round.playerCar.bodyType,
       round.playerCar.accentColor,
       round.playerCar.groundClearance,
-      true
+      true,
     );
     const aiCar = createCarModel3D(
       round.aiCar.bodyType,
       round.aiCar.accentColor,
       round.aiCar.groundClearance,
-      false
+      false,
     );
 
     scene.add(track3D.group);
@@ -998,7 +1028,6 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     sunLight.target.position.copy(track3D.overviewCenter);
     sunLight.target.updateMatrixWorld();
 
-    // Reset race playback state
     liveRef.current.round = round;
     liveRef.current.tNorm = 0;
     liveRef.current.isPlaying = true;
@@ -1046,7 +1075,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     soundEngine.startRaceAudio(
       soundOn,
       round.playerCar.bodyType,
-      round.playerCar.tags.includes('EV')
+      round.playerCar.tags.includes("EV"),
     );
     return () => {
       soundEngine.stopRaceAudio();
@@ -1078,7 +1107,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     soundEngine.startRaceAudio(
       localSoundEnabled,
       round.playerCar.bodyType,
-      round.playerCar.tags.includes('EV')
+      round.playerCar.tags.includes("EV"),
     );
   };
 
@@ -1120,7 +1149,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
         soundEngine.startRaceAudio(
           true,
           round.playerCar.bodyType,
-          round.playerCar.tags.includes('EV')
+          round.playerCar.tags.includes("EV"),
         );
       }
       return next;
@@ -1141,82 +1170,89 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
 
   const { playerProg, aiProg } = interpolateTimeline(round.timeline, uiTNorm);
 
-  // Rolling score counter as soon as first car finishes
   const showTally = telemetry.tallyFactor > 0 || finished;
   const rollingPlayerPts = Math.round(round.playerPoints * telemetry.tallyFactor);
   const rollingAiPts = Math.round(round.aiPoints * telemetry.tallyFactor);
 
-  const displaySpeedPlayer = `${telemetry.playerSpeedKmh} km/h`;
-  const displaySpeedAi = `${telemetry.aiSpeedKmh} km/h`;
   const currentCamMeta = CAMERA_MODES.find((m) => m.id === cameraMode) ?? CAMERA_MODES[1];
   const currentTimeMeta = TIME_MODES.find((t) => t.id === timeOfDay) ?? TIME_MODES[0];
 
-  return (
-    <div className="relative w-full h-full bg-[#0B0E14] overflow-hidden select-none">
-      {/* Unobstructed Fullscreen 3D WebGL Viewport */}
-      <div
-        ref={mountRef}
-        className="w-full h-full cursor-grab active:cursor-grabbing"
-      />
+  const gapMeters = Math.round((playerProg - aiProg) * round.track.distanceMeters);
 
-      {/* TOP-LEFT HUD: Track Metadata & Rolling Points */}
-      <div className="absolute top-2 left-2 sm:top-3 sm:left-3 z-20 flex flex-col gap-1.5 max-w-[240px] sm:max-w-[340px] pointer-events-auto">
-        <div className="race-top-pill rounded-xl border border-slate-700/80 bg-[#0E1420]/95 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 shadow-xl">
-          <div className="text-[10px] sm:text-[11px] text-slate-400 truncate">
-            Kolo {round.roundNumber}/5 · {SURFACE_LABELS_SK[round.track.surface]} ·{' '}
-            {round.track.distanceMeters} m
-            {round.track.hasSpeedBumps ? ' · Spomaľovače' : ''}
-            {round.track.isSteepClimb ? ' · Stúpanie' : ''}
+  return (
+    <div className="relative w-full h-full bg-[#07090D] overflow-hidden select-none">
+      {/* Unobstructed Fullscreen 3D WebGL Viewport */}
+      <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+
+      {contextLost && (
+        <div className="absolute inset-0 z-40 bg-[#080A0F]/90 flex items-center justify-center p-4">
+          <div className="border border-white/15 bg-[#10151F] px-5 py-4 text-center space-y-1">
+            <div className="font-display text-lg font-bold text-white">Obnovujem 3D scénu...</div>
+            <div className="text-xs text-slate-400">WebGL kontext sa práve reštartuje.</div>
           </div>
-          <div className="flex items-center justify-between gap-2 sm:gap-3 mt-0.5">
-            <h3 className="font-display text-base sm:text-xl font-bold text-slate-100 leading-tight truncate">
+        </div>
+      )}
+
+      {/* TOP-LEFT BROADCAST TIMING TOWER: Compact Track Header */}
+      <div className="absolute top-2 left-2 sm:top-3 sm:left-3 z-20 flex flex-col gap-1.5 max-w-[240px] sm:max-w-[350px] pointer-events-auto">
+        <div className="race-top-pill border-l-2 border-l-amber-400 border border-white/10 bg-[#090D14]/88 px-2.5 py-1.5 sm:px-3.5 sm:py-2 shadow-xl">
+          <div className="flex items-center gap-2 text-[10px] sm:text-[11px] font-mono uppercase tracking-wider text-slate-400 truncate">
+            <span className="text-amber-400 font-bold">KOLO {round.roundNumber}/5</span>
+            <span>·</span>
+            <span>{SURFACE_LABELS_SK[round.track.surface]}</span>
+            <span>·</span>
+            <span>{round.track.distanceMeters} m</span>
+          </div>
+          <div className="flex items-center justify-between gap-2.5 mt-0.5">
+            <h3 className="font-display text-base sm:text-xl font-bold tracking-tight text-white leading-none truncate">
               {round.track.name}
             </h3>
             {showTally && (
-              <div className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg border border-slate-700 bg-slate-900 font-mono text-[11px] sm:text-xs font-bold tabular-nums shrink-0">
-                {round.winner === 'player' ? (
+              <div className="px-2 py-0.5 border border-white/15 bg-black/50 font-mono text-[11px] sm:text-xs font-bold tabular-nums shrink-0">
+                {round.winner === "player" ? (
                   <span className="text-emerald-400">+{rollingPlayerPts} b</span>
-                ) : round.winner === 'ai' ? (
-                  <span className="text-rose-400">Súper +{rollingAiPts} b</span>
+                ) : round.winner === "ai" ? (
+                  <span className="text-rose-400">SÚPER +{rollingAiPts} b</span>
                 ) : (
-                  <span className="text-slate-300">+{rollingPlayerPts} b</span>
+                  <span className="text-slate-300">REMÍZA</span>
                 )}
               </div>
             )}
           </div>
         </div>
 
-        {/* DNF Live Alert Banner */}
-        {finished && (round.playerDnf || round.aiDnf) && !hudHidden && (
-          <div className="rounded-xl border border-rose-500/50 bg-rose-950/95 px-3 py-1.5 text-[11px] sm:text-xs text-rose-200 space-y-0.5 shadow-lg">
-            {round.playerDnf && <div>Tvoje auto (DNF): {round.playerDnfReason}</div>}
-            {round.aiDnf && <div>Súper (DNF): {round.aiDnfReason}</div>}
+        {(round.playerDnf || round.aiDnf) && (
+          <div className="border-l-2 border-l-rose-500 border border-rose-500/30 bg-rose-950/90 px-2.5 py-1 text-[10px] sm:text-xs text-rose-200 space-y-0.5 shadow-lg">
+            {round.playerDnf && <div>TY (DNF): {round.playerDnfReason}</div>}
+            {round.aiDnf && <div>SÚPER (DNF): {round.aiDnfReason}</div>}
           </div>
         )}
       </div>
 
-      {/* TOP-RIGHT HUD: Camera, Time-of-Day, 2x Speed, Skip & HUD Toggle */}
+      {/* TOP-RIGHT PIT-WALL CONTROLS */}
       <div className="absolute top-2 right-2 sm:top-3 sm:right-3 z-20 flex flex-col items-end gap-1.5 pointer-events-auto">
-        <div className="flex flex-wrap items-center justify-end gap-1 sm:gap-1.5 rounded-xl border border-slate-700/80 bg-[#0E1420]/95 p-1 sm:p-1.5 shadow-xl">
-          {/* Quick Audio Toggle */}
+        <div className="flex flex-wrap items-center justify-end gap-1 border border-white/10 bg-[#090D14]/88 p-1 shadow-xl">
           <button
             type="button"
             onClick={handleToggleSound}
-            className={`inline-flex items-center justify-center p-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center p-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               localSoundEnabled
-                ? 'bg-slate-800 text-sky-300 hover:bg-slate-700'
-                : 'bg-slate-900 text-slate-500 hover:text-slate-300'
+                ? "bg-white/10 text-sky-300 hover:bg-white/15"
+                : "text-slate-500 hover:text-slate-300"
             }`}
-            title={localSoundEnabled ? 'Stlmiť zvuk preteku' : 'Zapnúť zvuk preteku'}
+            title={localSoundEnabled ? "Stlmiť zvuk preteku" : "Zapnúť zvuk preteku"}
           >
-            {localSoundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            {localSoundEnabled ? (
+              <Volume2 className="w-3.5 h-3.5" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5" />
+            )}
           </button>
 
-          {/* Compact Mobile Camera & Time Cycle Buttons (< md) */}
           <button
             type="button"
             onClick={handleCycleCamera}
-            className="md:hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-800 text-sky-300 hover:bg-slate-700 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+            className="md:hidden inline-flex items-center gap-1 px-2 py-1.5 bg-white/10 text-sky-300 hover:bg-white/15 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
             title="Prepnúť kameru"
           >
             {currentCamMeta.icon}
@@ -1226,21 +1262,20 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           <button
             type="button"
             onClick={handleCycleTime}
-            className="md:hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-800 text-amber-300 hover:bg-slate-700 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+            className="md:hidden inline-flex items-center gap-1 px-2 py-1.5 bg-white/10 text-amber-300 hover:bg-white/15 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
             title="Prepnúť dennú dobu"
           >
             {currentTimeMeta.icon}
             <span className="hidden sm:inline">{currentTimeMeta.label}</span>
           </button>
 
-          {/* Speed Toggle (1x / 2x) */}
           <button
             type="button"
             onClick={handleToggleSpeed}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] sm:text-xs font-mono font-bold transition-colors cursor-pointer whitespace-nowrap ${
               speedMult === 2
-                ? 'bg-amber-500 text-slate-950'
-                : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                ? "bg-amber-500 text-slate-950"
+                : "bg-white/10 text-slate-200 hover:bg-white/15"
             }`}
             title="Prepnúť rýchlosť simulácie 1× / 2×"
           >
@@ -1248,12 +1283,11 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
             {speedMult}×
           </button>
 
-          {/* Skip / Replay / Play */}
           {!finished ? (
             <button
               type="button"
               onClick={handleSkipToEnd}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-[11px] sm:text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white/10 hover:bg-white/20 text-[11px] sm:text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
               title="Preskočiť na koniec kola"
             >
               <SkipForward className="w-3.5 h-3.5" />
@@ -1263,7 +1297,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
             <button
               type="button"
               onClick={handleReplay}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-[11px] sm:text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white/10 hover:bg-white/20 text-[11px] sm:text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Znova
@@ -1274,51 +1308,49 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
             <button
               type="button"
               onClick={handleResume}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <Play className="w-3.5 h-3.5" />
               Spustiť
             </button>
           )}
 
-          {/* HUD Card Visibility Toggle */}
           <button
             type="button"
             onClick={() => setHudHidden((h) => !h)}
-            className="inline-flex items-center justify-center p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white transition-colors cursor-pointer"
-            title={hudHidden ? 'Zobraziť karty vozidiel' : 'Skryť karty vozidiel'}
+            className="inline-flex items-center justify-center p-1.5 bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
+            title={hudHidden ? "Zobraziť telemetriu" : "Skryť telemetriu"}
           >
             {hudHidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
           </button>
         </div>
 
-        {/* Full Desktop Camera & Time-of-Day Strip */}
-        <div className="hidden md:flex flex-wrap items-center justify-end gap-1.5 rounded-xl border border-slate-700/80 bg-[#0E1420]/95 p-1.5 shadow-xl">
+        <div className="hidden md:flex items-center gap-1 border border-white/10 bg-[#090D14]/88 p-1 shadow-xl">
           {CAMERA_MODES.map((m) => (
             <button
               key={m.id}
               type="button"
               onClick={() => handleSelectCamera(m.id)}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 cameraMode === m.id
-                  ? 'bg-sky-500 text-slate-950 font-semibold'
-                  : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'
+                  ? "bg-sky-400 text-slate-950 font-semibold"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
               }`}
             >
               {m.icon}
               {m.label}
             </button>
           ))}
-          <span className="h-4 w-px bg-slate-700 mx-0.5" />
+          <span className="h-3.5 w-px bg-white/15 mx-0.5" />
           {TIME_MODES.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => handleSelectTimeOfDay(t.id)}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 timeOfDay === t.id
-                  ? 'bg-amber-400 text-slate-950 font-semibold'
-                  : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'
+                  ? "bg-amber-400 text-slate-950 font-semibold"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
               }`}
             >
               {t.icon}
@@ -1328,357 +1360,276 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
         </div>
       </div>
 
-      {/* BOTTOM-LEFT HUD: Player Garage-Matched Card (Blue Outer Border + Rarity Header) */}
+      {/* UNIFIED BOTTOM MOTORSPORT BROADCAST DOCK (Leaves central 3D track unobstructed) */}
       {!hudHidden && (
-        <div className="race-hud-card absolute bottom-2 left-2 sm:bottom-3 sm:left-3 z-20 w-[205px] sm:w-[276px] lg:w-[320px] rounded-xl border-2 border-sky-500 bg-[#121722]/95 shadow-2xl overflow-hidden pointer-events-auto">
-          <div
-            className={`flex items-center justify-between px-2.5 py-1 border-b border-slate-800/80 ${
-              RARITY_COLORS[round.playerCar.rarity].headerBg
-            }`}
-          >
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="px-1.5 py-0.5 rounded bg-sky-500 text-slate-950 font-mono text-[10px] font-bold">
-                TY
-              </span>
-              <span
-                className={`text-[10px] sm:text-[11px] font-semibold truncate ${
-                  RARITY_COLORS[round.playerCar.rarity].text
-                }`}
-              >
-                {round.playerCar.rarity}
-              </span>
-              <span className="text-[10px] font-mono text-slate-300 whitespace-nowrap truncate">
-                · {round.playerStats.totalUpgrades > 0 ? round.playerStats.buildCode : 'Séria'}
-              </span>
-            </div>
-            <div className="flex items-baseline gap-1 shrink-0">
-              <span className="text-[10px] text-slate-300">RQ</span>
-              <span className="font-display text-sm sm:text-base font-bold text-white leading-none tabular-nums">
-                {round.playerCar.rq}
-              </span>
-            </div>
-          </div>
-
-          <div className="race-hud-card-body p-2 sm:p-2.5 flex flex-col gap-1.5">
-            <div className="flex items-center gap-2">
-              <div className="race-hud-thumb relative w-16 sm:w-24 aspect-[16/10] rounded-lg border border-slate-700 bg-[#0E131B] overflow-hidden shrink-0 flex items-center justify-center">
-                {round.playerCar.imageUrl && !playerImgFailed ? (
-                  <img
-                    src={round.playerCar.imageUrl}
-                    alt={`${round.playerCar.make} ${round.playerCar.model}`}
-                    referrerPolicy="no-referrer"
-                    onError={() => setPlayerImgFailed(true)}
-                    className="w-full h-full object-cover object-center"
-                  />
-                ) : (
-                  <div className="w-full h-full p-1">
-                    <CarIllustration
-                      bodyType={round.playerCar.bodyType}
-                      accentColor={round.playerCar.accentColor}
+        <div className="absolute bottom-2 left-2 right-2 sm:bottom-3 sm:left-3 sm:right-3 z-20 pointer-events-none flex justify-center">
+          <div className="w-full max-w-[1260px] pointer-events-auto border border-white/12 bg-[#080B11]/90 shadow-2xl grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-white/10">
+            {/* PLAYER TELEMETRY STRIP (TY - Cyan) */}
+            <div className="lg:col-span-4 px-2.5 py-2 sm:px-3.5 sm:py-2.5 border-l-2 border-l-sky-400 flex flex-col justify-between gap-1.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="race-hud-thumb relative w-14 sm:w-20 aspect-[16/10] bg-[#0D121B] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
+                  {round.playerCar.imageUrl && !playerImgFailed ? (
+                    <img
+                      src={round.playerCar.imageUrl}
+                      alt={`${round.playerCar.make} ${round.playerCar.model}`}
+                      referrerPolicy="no-referrer"
+                      onError={() => setPlayerImgFailed(true)}
+                      className="w-full h-full object-cover object-center"
                     />
+                  ) : (
+                    <div className="w-full h-full p-0.5">
+                      <CarIllustration
+                        bodyType={round.playerCar.bodyType}
+                        accentColor={round.playerCar.accentColor}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1.5 text-[10px]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="px-1 py-px bg-sky-400 text-slate-950 font-mono font-bold tracking-wider">
+                        TY
+                      </span>
+                      <span
+                        className={`font-mono font-semibold ${RARITY_COLORS[round.playerCar.rarity].text}`}
+                      >
+                        RQ {round.playerCar.rq}
+                      </span>
+                      <span className="text-slate-400 truncate hidden sm:inline">
+                        {round.playerCar.make}
+                      </span>
+                    </div>
+                    <span className="font-mono font-bold text-sky-300 tabular-nums shrink-0">
+                      {finished || telemetry.playerFinished
+                        ? round.playerDnf
+                          ? "DNF"
+                          : `${round.playerTime.toFixed(2)}s`
+                        : `${Math.round(playerProg * 100)}%`}
+                    </span>
                   </div>
-                )}
-                <div className="absolute top-0.5 right-0.5 text-[8px] sm:text-[9px] font-mono text-slate-200 bg-black/70 px-1 rounded tabular-nums">
-                  {round.playerCar.year}·{round.playerCar.country}
+
+                  <div className="font-display text-sm sm:text-base font-bold text-white truncate leading-tight mt-0.5">
+                    {round.playerCar.model}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 mt-0.5 tabular-nums">
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-mono text-sm sm:text-base font-bold text-white leading-none">
+                        {telemetry.playerSpeedKmh}{" "}
+                        <span className="text-[10px] text-slate-400 font-normal">km/h</span>
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-amber-300">
+                        <Gauge className="w-3 h-3" />
+                        {telemetry.playerG.toFixed(2)}G
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1 text-[9px] font-mono">
+                      <span
+                        className={`px-1 py-px border ${
+                          !round.playerCar.hasAbs
+                            ? "border-white/5 text-slate-600"
+                            : telemetry.absActive
+                              ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
+                              : "border-white/15 text-slate-400"
+                        }`}
+                      >
+                        ABS
+                      </span>
+                      <span
+                        className={`px-1 py-px border ${
+                          !round.playerCar.hasTc
+                            ? "border-white/5 text-slate-600"
+                            : telemetry.espActive
+                              ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
+                              : "border-white/15 text-slate-400"
+                        }`}
+                      >
+                        ESP
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-1 text-[10px] text-slate-400">
-                  <span className="truncate">{round.playerCar.make}</span>
-                  <span className="font-mono text-slate-200 tabular-nums shrink-0">
-                    {finished || telemetry.playerFinished
-                      ? round.playerDnf
-                        ? 'DNF'
-                        : `${round.playerTime.toFixed(2)}s`
-                      : `${Math.round(playerProg * 100)}%`}
-                  </span>
-                </div>
-                <div className="font-display text-sm sm:text-base font-bold text-white truncate leading-tight">
-                  {round.playerCar.model}
-                </div>
-                <div className="flex items-baseline justify-between gap-1.5 mt-0.5 tabular-nums">
-                  <span className="font-mono text-sm sm:text-lg font-bold text-white leading-none">
-                    {displaySpeedPlayer}
-                  </span>
-                  <span className="inline-flex items-center gap-0.5 font-mono text-[10px] sm:text-xs font-semibold text-sky-300">
-                    <Gauge className="w-3 h-3" />
-                    {telemetry.playerG.toFixed(2)}G
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Garage Base/Tuned Performance Metrics */}
-            <div className="race-hud-specs grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-800/80 tabular-nums">
-              <div>
-                <div className="text-[9px] sm:text-[10px] text-slate-400 leading-none">Max rýchl.</div>
-                <div className="font-mono text-[10px] sm:text-xs font-semibold text-slate-100 mt-0.5">
-                  {formatSpeed(round.playerStats.topSpeedMph, settings)}
-                </div>
-              </div>
-              <div>
-                <div className="text-[9px] sm:text-[10px] text-slate-400 leading-none">0–100 km/h</div>
-                <div className="font-mono text-[10px] sm:text-xs font-semibold text-slate-100 mt-0.5">
-                  {formatAccel0to100(round.playerStats.accel0to60)}
-                </div>
-              </div>
-              <div>
-                <div className="text-[9px] sm:text-[10px] text-slate-400 leading-none">Handling</div>
-                <div className="font-mono text-[10px] sm:text-xs font-semibold text-slate-100 mt-0.5">
-                  {round.playerStats.handling}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-800/80 text-[9px] sm:text-[10px]">
-              <span className="font-mono text-slate-300 truncate">
-                {round.playerCar.tyreType} ·{' '}
-                {round.playerCar.driveType === '4WD' ? '4x4' : round.playerCar.driveType} ·{' '}
-                {round.playerCar.groundClearance.toUpperCase()}
-              </span>
-              <div className="flex items-center gap-1 shrink-0">
-                <span
-                  className={`px-1 py-0.5 rounded font-mono font-bold border ${
-                    !round.playerCar.hasAbs
-                      ? 'border-slate-800 bg-slate-900 text-slate-600'
-                      : telemetry.absActive
-                      ? 'border-amber-400 bg-amber-500 text-slate-950'
-                      : 'border-slate-700 bg-slate-800 text-slate-400'
+              <div className="h-1 bg-white/10 overflow-hidden">
+                <div
+                  className={`h-full transition-none ${
+                    round.playerDnf && playerProg >= round.playerDnfAtProgress - 0.01
+                      ? "bg-rose-500"
+                      : "bg-sky-400"
                   }`}
-                >
-                  {round.playerCar.hasAbs ? 'ABS' : 'NO ABS'}
-                </span>
-                <span
-                  className={`px-1 py-0.5 rounded font-mono font-bold border ${
-                    !round.playerCar.hasTc
-                      ? 'border-slate-800 bg-slate-900 text-slate-600'
-                      : telemetry.espActive
-                      ? 'border-amber-400 bg-amber-500 text-slate-950'
-                      : 'border-slate-700 bg-slate-800 text-slate-400'
-                  }`}
-                >
-                  {round.playerCar.hasTc ? 'ESP' : 'NO ESP'}
-                </span>
+                  style={{ width: `${Math.round(playerProg * 100)}%` }}
+                />
               </div>
             </div>
 
-            {(finished || telemetry.playerFinished) && (
-              <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-mono text-sky-300 bg-sky-950/40 px-2 py-0.5 rounded">
-                <span>Max v kole:</span>
-                <strong>{Math.round(round.playerPeakSpeedMs * 3.6)} km/h</strong>
-              </div>
-            )}
+            {/* CENTER LIVE SPLIT / FINISH ACTION BAR */}
+            <div className="lg:col-span-4 px-3 py-2 flex items-center justify-between lg:justify-center gap-3 bg-[#0C1018]/95">
+              {finished ? (
+                <div className="w-full flex items-center justify-between gap-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 font-mono text-xs font-bold tabular-nums">
+                      {round.winner === "player" ? (
+                        <span className="text-emerald-400">VÝHRA · +{round.playerPoints} b</span>
+                      ) : round.winner === "ai" ? (
+                        <span className="text-rose-400">PREHRA · Súper +{round.aiPoints} b</span>
+                      ) : (
+                        <span className="text-slate-300">REMÍZA · 0 b</span>
+                      )}
+                    </div>
+                    <div className="hidden sm:flex items-center gap-2 text-[10px] font-mono text-slate-400 truncate mt-0.5 tabular-nums">
+                      {round.sectors.slice(0, 3).map((sec) => (
+                        <span key={sec.name} className="truncate">
+                          {sec.name}:{" "}
+                          <strong
+                            className={
+                              sec.playerTime <= sec.aiTime ? "text-emerald-400" : "text-rose-400"
+                            }
+                          >
+                            {sec.playerTime.toFixed(2)}s
+                          </strong>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
 
-            <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-              <div
-                className={`h-full transition-none ${
-                  round.playerDnf && playerProg >= round.playerDnfAtProgress - 0.01
-                    ? 'bg-rose-500'
-                    : 'bg-sky-400'
-                }`}
-                style={{ width: `${Math.round(playerProg * 100)}%` }}
-              />
+                  {!autoPlay && onRoundComplete && (
+                    <button
+                      type="button"
+                      onClick={onRoundComplete}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold tracking-wide cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      {round.roundNumber < 5 ? "Ďalšie kolo" : "Súhrn zápasu"}
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="w-full flex items-center justify-between gap-3 tabular-nums">
+                  <div className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">
+                    Rozdiel
+                  </div>
+                  <div className="font-mono text-xs sm:text-sm font-bold">
+                    {gapMeters > 1 ? (
+                      <span className="text-sky-400">TY +{gapMeters} m</span>
+                    ) : gapMeters < -1 ? (
+                      <span className="text-amber-400">SÚPER +{Math.abs(gapMeters)} m</span>
+                    ) : (
+                      <span className="text-slate-200">NA ÚROVNI</span>
+                    )}
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-400">
+                    {round.track.archetype} · {Math.round(uiTNorm * 100)}%
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        </div>
-      )}
 
-      {/* BOTTOM-RIGHT HUD: Opponent Garage-Matched Card (Orange Outer Border + Rarity Header) */}
-      {!hudHidden && (
-        <div className="race-hud-card absolute bottom-2 right-2 sm:bottom-3 sm:right-3 z-20 w-[205px] sm:w-[276px] lg:w-[320px] rounded-xl border-2 border-amber-500 bg-[#121722]/95 shadow-2xl overflow-hidden pointer-events-auto">
-          <div
-            className={`flex items-center justify-between px-2.5 py-1 border-b border-slate-800/80 ${
-              RARITY_COLORS[round.aiCar.rarity].headerBg
-            }`}
-          >
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-mono text-[10px] font-bold">
-                SÚPER
-              </span>
-              <span
-                className={`text-[10px] sm:text-[11px] font-semibold truncate ${
-                  RARITY_COLORS[round.aiCar.rarity].text
-                }`}
-              >
-                {round.aiCar.rarity}
-              </span>
-              <span className="text-[10px] font-mono text-slate-300 whitespace-nowrap truncate">
-                · {round.aiStats.totalUpgrades > 0 ? round.aiStats.buildCode : 'Séria'}
-              </span>
-            </div>
-            <div className="flex items-baseline gap-1 shrink-0">
-              <span className="text-[10px] text-slate-300">RQ</span>
-              <span className="font-display text-sm sm:text-base font-bold text-white leading-none tabular-nums">
-                {round.aiCar.rq}
-              </span>
-            </div>
-          </div>
-
-          <div className="race-hud-card-body p-2 sm:p-2.5 flex flex-col gap-1.5">
-            <div className="flex items-center gap-2">
-              <div className="race-hud-thumb relative w-16 sm:w-24 aspect-[16/10] rounded-lg border border-slate-700 bg-[#0E131B] overflow-hidden shrink-0 flex items-center justify-center">
-                {round.aiCar.imageUrl && !aiImgFailed ? (
-                  <img
-                    src={round.aiCar.imageUrl}
-                    alt={`${round.aiCar.make} ${round.aiCar.model}`}
-                    referrerPolicy="no-referrer"
-                    onError={() => setAiImgFailed(true)}
-                    className="w-full h-full object-cover object-center"
-                  />
-                ) : (
-                  <div className="w-full h-full p-1">
-                    <CarIllustration
-                      bodyType={round.aiCar.bodyType}
-                      accentColor={round.aiCar.accentColor}
+            {/* AI TELEMETRY STRIP (SUPER - Amber) */}
+            <div className="lg:col-span-4 px-2.5 py-2 sm:px-3.5 sm:py-2.5 border-r-2 border-r-amber-400 flex flex-col justify-between gap-1.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="race-hud-thumb relative w-14 sm:w-20 aspect-[16/10] bg-[#0D121B] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
+                  {round.aiCar.imageUrl && !aiImgFailed ? (
+                    <img
+                      src={round.aiCar.imageUrl}
+                      alt={`${round.aiCar.make} ${round.aiCar.model}`}
+                      referrerPolicy="no-referrer"
+                      onError={() => setAiImgFailed(true)}
+                      className="w-full h-full object-cover object-center"
                     />
+                  ) : (
+                    <div className="w-full h-full p-0.5">
+                      <CarIllustration
+                        bodyType={round.aiCar.bodyType}
+                        accentColor={round.aiCar.accentColor}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1.5 text-[10px]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="px-1 py-px bg-amber-400 text-slate-950 font-mono font-bold tracking-wider">
+                        SÚPER
+                      </span>
+                      <span
+                        className={`font-mono font-semibold ${RARITY_COLORS[round.aiCar.rarity].text}`}
+                      >
+                        RQ {round.aiCar.rq}
+                      </span>
+                      <span className="text-slate-400 truncate hidden sm:inline">
+                        {round.aiCar.make}
+                      </span>
+                    </div>
+                    <span className="font-mono font-bold text-amber-300 tabular-nums shrink-0">
+                      {finished || telemetry.aiFinished
+                        ? round.aiDnf
+                          ? "DNF"
+                          : `${round.aiTime.toFixed(2)}s`
+                        : `${Math.round(aiProg * 100)}%`}
+                    </span>
                   </div>
-                )}
-                <div className="absolute top-0.5 right-0.5 text-[8px] sm:text-[9px] font-mono text-slate-200 bg-black/70 px-1 rounded tabular-nums">
-                  {round.aiCar.year}·{round.aiCar.country}
+
+                  <div className="font-display text-sm sm:text-base font-bold text-white truncate leading-tight mt-0.5">
+                    {round.aiCar.model}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 mt-0.5 tabular-nums">
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-mono text-sm sm:text-base font-bold text-white leading-none">
+                        {telemetry.aiSpeedKmh}{" "}
+                        <span className="text-[10px] text-slate-400 font-normal">km/h</span>
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-amber-300">
+                        <Gauge className="w-3 h-3" />
+                        {telemetry.aiG.toFixed(2)}G
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1 text-[9px] font-mono">
+                      <span
+                        className={`px-1 py-px border ${
+                          !round.aiCar.hasAbs
+                            ? "border-white/5 text-slate-600"
+                            : telemetry.aiAbsActive
+                              ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
+                              : "border-white/15 text-slate-400"
+                        }`}
+                      >
+                        ABS
+                      </span>
+                      <span
+                        className={`px-1 py-px border ${
+                          !round.aiCar.hasTc
+                            ? "border-white/5 text-slate-600"
+                            : telemetry.aiEspActive
+                              ? "border-amber-400 bg-amber-500 text-slate-950 font-bold"
+                              : "border-white/15 text-slate-400"
+                        }`}
+                      >
+                        ESP
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-1 text-[10px] text-slate-400">
-                  <span className="truncate">{round.aiCar.make}</span>
-                  <span className="font-mono text-slate-200 tabular-nums shrink-0">
-                    {finished || telemetry.aiFinished
-                      ? round.aiDnf
-                        ? 'DNF'
-                        : `${round.aiTime.toFixed(2)}s`
-                      : `${Math.round(aiProg * 100)}%`}
-                  </span>
-                </div>
-                <div className="font-display text-sm sm:text-base font-bold text-white truncate leading-tight">
-                  {round.aiCar.model}
-                </div>
-                <div className="flex items-baseline justify-between gap-1.5 mt-0.5 tabular-nums">
-                  <span className="font-mono text-sm sm:text-lg font-bold text-white leading-none">
-                    {displaySpeedAi}
-                  </span>
-                  <span className="inline-flex items-center gap-0.5 font-mono text-[10px] sm:text-xs font-semibold text-amber-300">
-                    <Gauge className="w-3 h-3" />
-                    {telemetry.aiG.toFixed(2)}G
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Garage Base/Tuned Performance Metrics */}
-            <div className="race-hud-specs grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-800/80 tabular-nums">
-              <div>
-                <div className="text-[9px] sm:text-[10px] text-slate-400 leading-none">Max rýchl.</div>
-                <div className="font-mono text-[10px] sm:text-xs font-semibold text-slate-100 mt-0.5">
-                  {formatSpeed(round.aiStats.topSpeedMph, settings)}
-                </div>
-              </div>
-              <div>
-                <div className="text-[9px] sm:text-[10px] text-slate-400 leading-none">0–100 km/h</div>
-                <div className="font-mono text-[10px] sm:text-xs font-semibold text-slate-100 mt-0.5">
-                  {formatAccel0to100(round.aiStats.accel0to60)}
-                </div>
-              </div>
-              <div>
-                <div className="text-[9px] sm:text-[10px] text-slate-400 leading-none">Handling</div>
-                <div className="font-mono text-[10px] sm:text-xs font-semibold text-slate-100 mt-0.5">
-                  {round.aiStats.handling}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-800/80 text-[9px] sm:text-[10px]">
-              <span className="font-mono text-slate-300 truncate">
-                {round.aiCar.tyreType} ·{' '}
-                {round.aiCar.driveType === '4WD' ? '4x4' : round.aiCar.driveType} ·{' '}
-                {round.aiCar.groundClearance.toUpperCase()}
-              </span>
-              <div className="flex items-center gap-1 shrink-0">
-                <span
-                  className={`px-1 py-0.5 rounded font-mono font-bold border ${
-                    !round.aiCar.hasAbs
-                      ? 'border-slate-800 bg-slate-900 text-slate-600'
-                      : telemetry.aiAbsActive
-                      ? 'border-amber-400 bg-amber-500 text-slate-950'
-                      : 'border-slate-700 bg-slate-800 text-slate-400'
+              <div className="h-1 bg-white/10 overflow-hidden">
+                <div
+                  className={`h-full transition-none ${
+                    round.aiDnf && aiProg >= round.aiDnfAtProgress - 0.01
+                      ? "bg-rose-500"
+                      : "bg-amber-400"
                   }`}
-                >
-                  {round.aiCar.hasAbs ? 'ABS' : 'NO ABS'}
-                </span>
-                <span
-                  className={`px-1 py-0.5 rounded font-mono font-bold border ${
-                    !round.aiCar.hasTc
-                      ? 'border-slate-800 bg-slate-900 text-slate-600'
-                      : telemetry.aiEspActive
-                      ? 'border-amber-400 bg-amber-500 text-slate-950'
-                      : 'border-slate-700 bg-slate-800 text-slate-400'
-                  }`}
-                >
-                  {round.aiCar.hasTc ? 'ESP' : 'NO ESP'}
-                </span>
+                  style={{ width: `${Math.round(aiProg * 100)}%` }}
+                />
               </div>
             </div>
-
-            {(finished || telemetry.aiFinished) && (
-              <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-mono text-amber-300 bg-amber-950/35 px-2 py-0.5 rounded">
-                <span>Max v kole:</span>
-                <strong>{Math.round(round.aiPeakSpeedMs * 3.6)} km/h</strong>
-              </div>
-            )}
-
-            <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-              <div
-                className={`h-full transition-none ${
-                  round.aiDnf && aiProg >= round.aiDnfAtProgress - 0.01
-                    ? 'bg-rose-500'
-                    : 'bg-amber-400'
-                }`}
-                style={{ width: `${Math.round(aiProg * 100)}%` }}
-              />
-            </div>
           </div>
-        </div>
-      )}
-
-      {/* RESULT SUMMARY & NEXT-ROUND ACTION (Accessible on ALL viewports) */}
-      {finished && (
-        <div className="flex absolute top-14 lg:top-auto lg:bottom-3 left-1/2 -translate-x-1/2 z-30 items-center gap-2.5 sm:gap-4 rounded-xl border border-slate-700 bg-[#0E1420]/95 px-3 py-1.5 sm:px-4 sm:py-2.5 shadow-2xl pointer-events-auto max-w-[95vw] overflow-x-auto no-scrollbar">
-          <div className="hidden lg:flex items-center gap-3 text-xs text-slate-400 tabular-nums">
-            {round.sectors.map((sec) => (
-              <span key={sec.name} className="whitespace-nowrap">
-                {sec.name}:{' '}
-                <strong
-                  className={
-                    sec.playerTime <= sec.aiTime
-                      ? 'text-emerald-400 font-mono'
-                      : 'text-rose-400 font-mono'
-                  }
-                >
-                  {sec.playerTime.toFixed(2)}s
-                </strong>
-                /<span className="font-mono text-slate-300">{sec.aiTime.toFixed(2)}s</span>
-              </span>
-            ))}
-          </div>
-          <div className="hidden lg:block h-4 w-px bg-slate-700" />
-          <div className="font-mono text-xs font-bold tabular-nums whitespace-nowrap">
-            {round.winner === 'player' ? (
-              <span className="text-emerald-400">+{round.playerPoints} b (Výhra)</span>
-            ) : round.winner === 'ai' ? (
-              <span className="text-rose-400">Súper +{round.aiPoints} b (Prehra)</span>
-            ) : (
-              <span className="text-slate-300">Remíza</span>
-            )}
-          </div>
-          {!autoPlay && onRoundComplete && (
-            <button
-              type="button"
-              onClick={onRoundComplete}
-              className="px-3 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold cursor-pointer whitespace-nowrap"
-            >
-              {round.roundNumber < 5 ? 'Ďalšie kolo' : 'Súhrn zápasu'}
-            </button>
-          )}
         </div>
       )}
     </div>
