@@ -19,6 +19,7 @@ export type Database = {
           id: number
           passcode_hash: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
           passcode_hash: string
@@ -29,25 +30,45 @@ export type Database = {
         }
         Relationships: []
       }
-      catalog: {
+      advent_calendar: {
         Row: {
-          car_overrides: Json
-          custom_cars: Json
-          deleted_car_ids: Json
+          days: Json | null
           id: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          car_overrides?: Json
-          custom_cars?: Json
-          deleted_car_ids?: Json
+          days?: Json | null
           id?: number
           updated_at?: string
         }
         Update: {
-          car_overrides?: Json
-          custom_cars?: Json
-          deleted_car_ids?: Json
+          days?: Json | null
+          id?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      catalog: {
+        Row: {
+          car_overrides: NonNullable<Json>
+          custom_cars: NonNullable<Json>
+          deleted_car_ids: NonNullable<Json>
+          id: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          car_overrides?: NonNullable<Json>
+          custom_cars?: NonNullable<Json>
+          deleted_car_ids?: NonNullable<Json>
+          id?: number
+          updated_at?: string
+        }
+        Update: {
+          car_overrides?: NonNullable<Json>
+          custom_cars?: NonNullable<Json>
+          deleted_car_ids?: NonNullable<Json>
           id?: number
           updated_at?: string
         }
@@ -62,6 +83,7 @@ export type Database = {
           username: string
           username_lower: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data?: Json | null
@@ -86,6 +108,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -103,7 +126,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      admin_status: { Args: never; Returns: Json }
+      admin_status: { Args: Record<PropertyKey, never>; Returns: Json }
       claim_admin: { Args: { passcode: string }; Returns: boolean }
       has_role: {
         Args: {

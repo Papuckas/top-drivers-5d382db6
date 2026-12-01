@@ -13,9 +13,19 @@ import {
 import { PACK_BY_ID, rollPackCards, STARTER_GARAGE_CAR_IDS } from '../data/campaign';
 import { computeMatchXp, getLevelProgress } from '../engine/progression';
 import { acceptParkedCar, sellParkedCar } from '../engine/parking';
+import {
+  applyAdventGrant,
+  DEFAULT_ADVENT_DAYS,
+  getAdventDayStatus,
+  getClaimedAdventDays,
+  normalizeAdventDays,
+  rollAdventRewards,
+} from '../engine/advent';
 import { generateRandomRaceScenario } from '../engine/randomizer';
 import {
   claimAdminPasscode,
+  fetchAdventCalendar,
+  saveAdventCalendar,
   fetchAdminStatus,
   fetchCurrentSession,
   fetchGlobalCatalog,
@@ -29,6 +39,8 @@ import {
   saveProfileToServer,
 } from '../lib/api';
 import {
+  AdventDays,
+  AdventGrant,
   AuthUser,
   CarSpec,
   DifficultyLevel,
@@ -130,6 +142,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     deletedCarIds?: string[];
   }>({ customCars: [], carOverrides: {} });
 
+  const [adventDays, setAdventDays] = useState<AdventDays>(DEFAULT_ADVENT_DAYS);
   const [profile, setProfile] = useState<PlayerProfile>(() => createInitialProfile());
   const skipNextAutoSaveRef = useRef(true);
   const saveTimerRef = useRef<number | null>(null);
@@ -153,6 +166,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (cancelled) return;
       syncCustomCars(loadedCustom, loadedOverrides, loadedDeleted);
       setGlobalCatalog({ customCars: loadedCustom, carOverrides: loadedOverrides, deletedCarIds: loadedDeleted });
+
+      try {
+        const savedAdvent = await fetchAdventCalendar();
+        if (!cancelled) setAdventDays(normalizeAdventDays(savedAdvent));
+      } catch {
+        // Keep the starting calendar
+      }
 
       try {
         const adm = await fetchAdminStatus();
@@ -615,6 +635,28 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const acceptParkingCar = (instanceId: string) => setProfile((prev) => acceptParkedCar(prev, instanceId));
   const sellParkingCar = (instanceId: string) => setProfile((prev) => sellParkedCar(prev, instanceId));
 
+  const claimAdventDay = (day: number): AdventGrant | null => {
+    const now = new Date();
+    const year = now.getFullYear();
+    if (getAdventDayStatus(day, now, getClaimedAdventDays(profile, year)) !== 'available') return null;
+    const rewards = adventDays[String(day)] ?? [];
+    if (rewards.length === 0) return null;
+    const grant = rollAdventRewards(rewards, CAR_CATALOG);
+    setProfile((prev) => applyAdventGrant(prev, year, day, grant, makeInstanceId));
+    return grant;
+  };
+
+  const saveAdventDays = async (days: AdventDays | null): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const clean = days ? normalizeAdventDays(days) : null;
+      await saveAdventCalendar(clean);
+      setAdventDays(clean ?? DEFAULT_ADVENT_DAYS);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Uloženie kalendára zlyhalo.' };
+    }
+  };
+
   const grantCarToGarage = (carId: string) => {
     if (!CAR_BY_ID[carId]) return;
     setProfile((prev) => ({
@@ -697,6 +739,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         resetCarOverride,
         deleteCustomCar,
         grantCarToGarage,
+        adventDays,
+        claimAdventDay,
+        saveAdventDays,
         resetProgress,
         saveNow,
       }}

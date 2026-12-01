@@ -1,3 +1,4 @@
+import { AdventAdminEditor } from '../components/AdventAdminEditor';
 import React, { useMemo, useState } from 'react';
 import { Plus, Upload, Trash2, Search, Download, Check, Copy, Pencil, RotateCcw, Save, X, ShieldCheck, Lock } from 'lucide-react';
 import { CarCard } from '../components/CarCard';
@@ -51,7 +52,7 @@ export const AdminPage: React.FC = () => {
     grantCarToGarage,
   } = useGame();
 
-  const [tab, setTab] = useState<'create' | 'catalog' | 'bulk'>('create');
+  const [tab, setTab] = useState<'create' | 'catalog' | 'bulk' | 'advent'>('create');
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [editingCarId, setEditingCarId] = useState<string | null>(null);
   const [adminPass, setAdminPass] = useState('');
@@ -489,6 +490,15 @@ export const AdminPage: React.FC = () => {
         >
           Hromadný Import & MySQL Export
         </button>
+        <button
+          type="button"
+          onClick={() => setTab('advent')}
+          className={`px-4 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            tab === 'advent' ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+          }`}
+        >
+          Adventný kalendár
+        </button>
       </div>
 
       {statusMsg && (
@@ -509,6 +519,8 @@ export const AdminPage: React.FC = () => {
           </button>
         </div>
       )}
+
+      {tab === 'advent' && <AdventAdminEditor />}
 
       {/* TAB 1: CREATE OR EDIT VEHICLE */}
       {tab === 'create' && (

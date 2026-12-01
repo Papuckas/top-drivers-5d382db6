@@ -262,6 +262,21 @@ export interface PlayerSettings {
   soundEnabled: boolean;
 }
 
+export type AdventReward =
+  | { type: 'cash'; amount: number }
+  | { type: 'pack'; packId: string }
+  | { type: 'car'; carId: string }
+  | { type: 'random_car'; rarity: RarityTier };
+
+/** Rewards per December day, keyed by day number ("1".."24"). */
+export type AdventDays = Record<string, AdventReward[]>;
+
+export interface AdventGrant {
+  cash: number;
+  packIds: string[];
+  carIds: string[];
+}
+
 export interface AuthUser {
   username: string;
   isAdmin: boolean;
@@ -280,6 +295,8 @@ export interface PlayerProfile {
   unopenedPacks: string[];
   garage: PlayerCar[];
   parking: PlayerCar[];
+  /** Opened advent doors, keyed by year. */
+  adventClaims?: Record<string, number[]>;
   customCars: CarSpec[];
   carOverrides?: Record<string, CarSpec>;
   activeRandomScenario: RaceScenario | null;
@@ -294,4 +311,5 @@ export type AppRoute =
   | '/challenges.php'
   | '/random_race.php'
   | '/settings.php'
+  | '/advent.php'
   | '/admin.php';

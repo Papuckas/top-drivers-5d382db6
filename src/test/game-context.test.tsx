@@ -5,6 +5,7 @@ import { useGame } from '../game/state/gameStore';
 
 vi.mock('../game/lib/api', () => ({
   fetchGlobalCatalog: vi.fn(async () => ({ customCars: [], carOverrides: {} })),
+  fetchAdventCalendar: vi.fn(async () => null),
   fetchAdminStatus: vi.fn(async () => ({ configured: true, isAdmin: false })),
   fetchCurrentSession: vi.fn(async () => ({
     user: { id: 'test-driver', username: 'TestDriver', isAdmin: false },

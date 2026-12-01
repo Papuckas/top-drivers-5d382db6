@@ -1,6 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
-import { AuthUser, CarSpec, PlayerProfile } from '../types/game';
+import { AdventDays, AuthUser, CarSpec, PlayerProfile } from '../types/game';
 
 // Accounts use a username + password. Lovable Cloud auth needs an email, so each
 // username maps to an internal address that is never shown or emailed.
@@ -202,8 +202,8 @@ export async function saveGlobalCatalog(payload: GlobalCatalogPayload): Promise<
   const { error } = await supabase
     .from('catalog')
     .update({
-      custom_cars: payload.customCars as unknown as Json,
-      car_overrides: payload.carOverrides as unknown as Json,
+      custom_cars: payload.customCars as unknown as NonNullable<Json>,
+      car_overrides: payload.carOverrides as unknown as NonNullable<Json>,
       updated_at: new Date().toISOString(),
     })
     .eq('id', 1);
@@ -213,4 +213,21 @@ export async function saveGlobalCatalog(payload: GlobalCatalogPayload): Promise<
 export async function removeCatalogCar(carId: string): Promise<void> {
   const { error } = await supabase.rpc('remove_catalog_car', { car_id: carId });
   if (error) throw new Error(error.message);
+}
+
+/** Raw saved calendar; null means no admin has saved one yet. */
+export async function fetchAdventCalendar(): Promise<unknown> {
+  const { data, error } = await supabase.from('advent_calendar').select('days').eq('id', 1).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.days ?? null;
+}
+
+export async function saveAdventCalendar(days: AdventDays | null): Promise<void> {
+  const { data, error } = await supabase
+    .from('advent_calendar')
+    .update({ days: days as unknown as Json, updated_at: new Date().toISOString() })
+    .eq('id', 1)
+    .select('id');
+  if (error) throw new Error(error.message);
+  if (!data || data.length === 0) throw new Error('Kalendár môže meniť iba správca.');
 }

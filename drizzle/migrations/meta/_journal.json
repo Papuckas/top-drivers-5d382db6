@@ -22,6 +22,13 @@
       "when": 1795942969505,
       "tag": "0002_purge_removed_cars_from_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796160366734,
+      "tag": "0003_create_advent_calendar",
+      "breakpoints": true
     }
   ]
 }

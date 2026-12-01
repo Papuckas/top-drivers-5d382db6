@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { ArrowRight, Flag, Lock, Shuffle, Trophy } from "lucide-react";
+import { ArrowRight, Flag, Gift, Lock, Shuffle, Trophy } from "lucide-react";
+import { countAvailableAdventDays, isAdventSeason } from "../engine/advent";
 import { CAR_CATALOG } from "../data/cars";
 import { computeDeckRqSample, getLevelProgress } from "../engine/progression";
 import { useGame } from "../state/gameContext";
@@ -10,7 +11,10 @@ interface MainMenuPageProps {
 }
 
 export const MainMenuPage: React.FC<MainMenuPageProps> = ({ onNavigate }) => {
-  const { profile, randomRaceUnlocked } = useGame();
+  const { profile, randomRaceUnlocked, adventDays } = useGame();
+  const adventNow = new Date();
+  const adventOpen = isAdventSeason(adventNow);
+  const adventWaiting = countAvailableAdventDays(profile, adventDays, adventNow);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [campaignImgFailed, setCampaignImgFailed] = useState(false);
   const progressToUnlock = Math.min(10, profile.matchesPlayed);
@@ -79,6 +83,31 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({ onNavigate }) => {
           <span className="text-amber-400 font-semibold">3D FYZIKÁLNA SIMULÁCIA</span>
         </div>
       </section>
+
+      {adventOpen && (
+        <a
+          href="/advent.php"
+          onClick={(e) => handleLink(e, "/advent.php")}
+          className="group rounded-lg border border-rose-400/40 hover:border-rose-300 bg-linear-to-r from-[#3A0E16] via-[#1A1118] to-[#0E1B14] px-4 sm:px-6 py-3.5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 sm:gap-4 transition-colors"
+        >
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-sm bg-rose-500/20 border border-rose-400/40 shrink-0">
+            <Gift className="w-5 h-5 text-rose-200" />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-display text-lg sm:text-xl font-extrabold uppercase text-white truncate">
+              Adventný kalendár
+            </span>
+            <span className="block text-xs text-slate-300 truncate">
+              {adventWaiting > 0
+                ? `Čakajú na teba neotvorené okienka: ${adventWaiting}`
+                : "Dnešné okienko je otvorené. Ďalšia odmena príde zajtra."}
+            </span>
+          </span>
+          <span className="font-mono text-xs font-semibold text-rose-200 whitespace-nowrap shrink-0">
+            Otvoriť →
+          </span>
+        </a>
+      )}
 
       {/* Unified Pit-Wall 4-Column Stat Strip */}
       <section className="rounded-lg border border-white/10 bg-[#0E131B] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-white/10 tabular-nums">

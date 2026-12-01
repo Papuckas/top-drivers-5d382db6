@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { Lock, LogOut, User } from "lucide-react";
 import { AuthGate } from "./components/AuthGate";
 import { AdminPage } from "./pages/AdminPage";
+import { AdventPage } from "./pages/AdventPage";
+import { isAdventSeason } from "./engine/advent";
 import { CampaignPage } from "./pages/CampaignPage";
 import { GaragePage } from "./pages/GaragePage";
 import { MainMenuPage } from "./pages/MainMenuPage";
@@ -21,6 +23,7 @@ const VALID_ROUTES: AppRoute[] = [
   "/challenges.php",
   "/random_race.php",
   "/settings.php",
+  "/advent.php",
   "/admin.php",
 ];
 
@@ -66,6 +69,7 @@ const AppShell: React.FC = () => {
     { label: "Garáž", href: "/garage.php" },
     { label: "Obchod", href: "/shop.php" },
     { label: "Kampaň", href: "/campaign.php" },
+    ...(isAdventSeason(new Date()) ? [{ label: "Advent", href: "/advent.php" as AppRoute }] : []),
     { label: "Nastavenia", href: "/settings.php" },
   ];
 
@@ -237,6 +241,7 @@ const AppShell: React.FC = () => {
         {route === "/challenges.php" && <CampaignPage initialTab="challenges" />}
         {route === "/random_race.php" && <RandomRacePage onNavigate={navigate} />}
         {route === "/settings.php" && <SettingsPage onNavigate={navigate} />}
+        {route === "/advent.php" && <AdventPage onNavigate={navigate} />}
         {route === "/admin.php" && <AdminPage />}
       </main>
 
