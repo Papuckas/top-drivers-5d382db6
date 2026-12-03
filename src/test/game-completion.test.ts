@@ -54,7 +54,8 @@ describe('completed game rules', () => {
     const base = CAR_BY_ID['nissan_gtr_nismo'];
     expect(base).toBeDefined();
     const roadCar = { ...base, id: `test_${tyreType}`, tyreType, groundClearance: 'High' } as CarSpec;
-    const offroadCar = { ...base, id: `test_offroad_${tyreType}`, tyreType: 'Off-Road', groundClearance: 'High' } as CarSpec;
+    const offroadCar = CAR_BY_ID['ford_f150_raptor'];
+    expect(offroadCar?.tyreType).toBe('Off-Road');
     const maxTuning = { engineLvl: 9, weightLvl: 9, chassisLvl: 9 };
     const stock = { engineLvl: 0, weightLvl: 0, chassisLvl: 0 };
     for (const trackId of ['forest_road_gravel', 'motocross_track_mud', 'forest_road_snow', 'slalom_test_ice']) {

@@ -24,6 +24,6 @@
 - [ ] Overiť pravidlá testami a hlavné postupy s prihláseným testovacím hráčom na počítači a mobile na šírku.
 
 ## Vyváženie terénu a kampane
-- [ ] Výrazne oslabiť Performance a Slick pneumatiky na všetkých neasfaltových povrchoch, aj pri 4x4.
-- [ ] Zjemniť a splynuliť obtiažnosť 15 etáp kampane; finále má najviac 2 Legendary autá súpera.
-- [ ] Doplniť testy nových pravidiel, skontrolovať build a overiť kampaň v prehliadači.
+- [x] Výrazne oslabiť Performance a Slick pneumatiky na všetkých neasfaltových povrchoch, aj pri 4x4.
+- [x] Zjemniť a splynuliť obtiažnosť 15 etáp kampane; finále má najviac 2 Legendary autá súpera.
+- [x] Doplniť testy nových pravidiel, skontrolovať build a overiť kampaň v prehliadači.
