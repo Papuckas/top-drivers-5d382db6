@@ -23,18 +23,18 @@ const TYRE_SURFACE_MATRIX: Record<TyreType, Record<SurfaceType, number>> = {
   Slick: {
     'Dry Asphalt': 1.08,
     'Wet Asphalt': 0.56,
-    Gravel: 0.44,
-    Mud: 0.25,
-    Snow: 0.2,
-    Ice: 0.14,
+    Gravel: 0.18,
+    Mud: 0.1,
+    Snow: 0.08,
+    Ice: 0.06,
   },
   Performance: {
     'Dry Asphalt': 1.0,
     'Wet Asphalt': 0.78,
-    Gravel: 0.62,
-    Mud: 0.41,
-    Snow: 0.36,
-    Ice: 0.28,
+    Gravel: 0.3,
+    Mud: 0.18,
+    Snow: 0.16,
+    Ice: 0.12,
   },
   Standard: {
     'Dry Asphalt': 0.94,
@@ -335,13 +335,25 @@ function simulateCarKinematics(
   const topSpeedMs = stats.topSpeedMph * 0.44704;
 
   // Max sustainable speed on this surface
+  const isOffroad = !ASPHALT_SURFACES.includes(track.surface);
   const surfaceTopFactor =
     track.surface === 'Dry Asphalt'
       ? 1.0
       : track.surface === 'Wet Asphalt'
       ? 0.86 + Math.min(0.1, grip * 0.08)
-      : Math.max(0.46, Math.min(0.88, 0.44 + grip * 0.44));
-  const maxSurfaceSpeedMs = topSpeedMs * surfaceTopFactor;
+      : Math.max(0.3, Math.min(0.88, 0.34 + grip * 0.54));
+  // A 4x4 system cannot turn road tyres into off-road tyres. Besides low grip,
+  // unsuitable tyres impose a hard sustainable-speed ceiling on every loose surface.
+  const offroadTyreSpeedCap = !isOffroad
+    ? 1
+    : car.tyreType === 'Slick'
+      ? 0.24
+      : car.tyreType === 'Performance'
+        ? 0.42
+        : car.tyreType === 'Standard'
+          ? 0.68
+          : 0.88;
+  const maxSurfaceSpeedMs = topSpeedMs * Math.min(surfaceTopFactor, offroadTyreSpeedCap);
 
   // Physical acceleration curve calibrated to 0-100 km/h (27.78 m/s), OLA, MRA, and surface grip
   const launchAccelBase = (27.78 / t0to100) * (0.88 + (stats.ola - 0.92) * 0.58);

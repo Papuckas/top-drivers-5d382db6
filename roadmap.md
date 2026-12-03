@@ -22,3 +22,8 @@
 - [x] Výhra poskytne 15 XP, prehra 0 XP; zapojených 15 etáp na oblasť, pravidlá overené testami.
 - [ ] Vylepšiť modely a materiály áut, pohyb podvozka a mestské textúry; bezpečný výhľad TV kamery v Tokiu.
 - [ ] Overiť pravidlá testami a hlavné postupy s prihláseným testovacím hráčom na počítači a mobile na šírku.
+
+## Vyváženie terénu a kampane
+- [ ] Výrazne oslabiť Performance a Slick pneumatiky na všetkých neasfaltových povrchoch, aj pri 4x4.
+- [ ] Zjemniť a splynuliť obtiažnosť 15 etáp kampane; finále má najviac 2 Legendary autá súpera.
+- [ ] Doplniť testy nových pravidiel, skontrolovať build a overiť kampaň v prehliadači.

@@ -9,7 +9,7 @@ import {
 } from '../types/game';
 
 /** Stock RQ ceiling for each campaign stage; difficulty rises gradually instead of spiking. */
-export const CAMPAIGN_AI_RQ_CAPS = [26, 30, 35, 40, 45, 50, 55, 61, 67, 73, 80, 88, 96, 105, 115];
+export const CAMPAIGN_AI_RQ_CAPS = [24, 28, 32, 36, 40, 44, 48, 53, 58, 64, 70, 77, 84, 92, 100];
 
 const EXPANSION_TRACKS: Record<CampaignRegion, string[]> = {
   USA: [
@@ -150,22 +150,30 @@ function selectCampaignCar(
   stageNumber: number,
   region: CampaignRegion,
   used: Set<string>,
-  seed: string
+  seed: string,
+  legendaryCount: number
 ): string {
   const original = originalId ? CAR_BY_ID[originalId] : undefined;
   const minTarget = Math.max(10, cap - (stageNumber <= 2 ? 10 : 14));
+  const rarityAllowed = (car: CarSpec) =>
+    stageNumber !== 15 || car.rarity !== 'Legendary' || legendaryCount < 2;
   if (
     original &&
     original.rq >= minTarget &&
     original.rq <= cap &&
     !used.has(original.id) &&
-    canFinishClimb(original, track)
+    canFinishClimb(original, track) &&
+    rarityAllowed(original)
   ) {
     return original.id;
   }
 
   const ranked = CAR_CATALOG.filter(
-    (car) => car.rq <= cap && !used.has(car.id) && canFinishClimb(car, track)
+    (car) =>
+      car.rq <= cap &&
+      !used.has(car.id) &&
+      canFinishClimb(car, track) &&
+      rarityAllowed(car)
   )
     .map((car) => {
       const bandPenalty = car.rq < minTarget ? (minTarget - car.rq) * 2.2 : 0;
@@ -180,9 +188,9 @@ function selectCampaignCar(
 
   if (ranked[0]) return ranked[0].car.id;
 
-  const fallback = CAR_CATALOG.filter((car) => car.rq <= cap && !used.has(car.id)).sort(
-    (a, b) => b.rq - a.rq
-  );
+  const fallback = CAR_CATALOG.filter(
+    (car) => car.rq <= cap && !used.has(car.id) && rarityAllowed(car)
+  ).sort((a, b) => b.rq - a.rq);
   return (fallback[0] ?? CAR_CATALOG[0]).id;
 }
 
@@ -196,8 +204,9 @@ function firstClearPack(stageNumber: number): string | undefined {
 }
 
 function normalizeStage(stage: CampaignStage): CampaignStage {
-  const cap = CAMPAIGN_AI_RQ_CAPS[stage.stageNumber - 1] ?? 115;
+  const cap = CAMPAIGN_AI_RQ_CAPS[stage.stageNumber - 1] ?? 100;
   const used = new Set<string>();
+  let legendaryCount = 0;
   const aiCarIds = stage.trackIds.map((trackId, index) => {
     const track = TRACK_BY_ID[trackId];
     const carId = selectCampaignCar(
@@ -207,9 +216,11 @@ function normalizeStage(stage: CampaignStage): CampaignStage {
       stage.stageNumber,
       stage.region,
       used,
-      `${stage.id}:${index}`
+      `${stage.id}:${index}`,
+      legendaryCount
     );
     used.add(carId);
+    if (CAR_BY_ID[carId]?.rarity === 'Legendary') legendaryCount += 1;
     return carId;
   });
 
@@ -252,7 +263,7 @@ export function expandAndBalanceCampaign(baseStages: CampaignStage[]): CampaignS
 
 /** A campaign opponent receives one upgrade at a time, never the same level in all three branches. */
 export function getCampaignAiTuning(stageNumber: number, trackId: string): TuningLevels {
-  const total = Math.min(7, Math.floor((stageNumber - 1) / 2));
+  const total = Math.min(4, Math.floor((stageNumber - 1) / 3));
   const track = TRACK_BY_ID[trackId];
   const order: (keyof TuningLevels)[] =
     track?.category === 'Drag'

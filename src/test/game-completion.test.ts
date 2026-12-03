@@ -6,7 +6,8 @@ import { DIFFICULTY_CONFIGS, generateRandomRaceScenario } from '@/game/engine/ra
 import { computeMatchXp } from '@/game/engine/progression';
 import { acceptParkedCar, sellParkedCar } from '@/game/engine/parking';
 import { TRACK_BY_ID } from '@/game/data/tracks';
-import type { MatchSimulationResult, PlayerProfile } from '@/game/types/game';
+import { simulateRound } from '@/game/engine/simulation';
+import type { CarSpec, MatchSimulationResult, PlayerProfile } from '@/game/types/game';
 
 describe('completed game rules', () => {
   it('awards exactly 15 XP for a win regardless of score', () => {
@@ -40,6 +41,26 @@ describe('completed game rules', () => {
       for (const id of stage.trackIds) expect(TRACK_BY_ID[id]).toBeDefined();
     }
     expect(getCampaignAiTuning(1, 'tokyo_loop_dry_asphalt')).toEqual({ engineLvl: 0, weightLvl: 0, chassisLvl: 0 });
+  });
+  it('keeps campaign RQ growth gentle and limits each final stage to two Legendary opponents', () => {
+    expect(CAMPAIGN_AI_RQ_CAPS).toEqual([24, 28, 32, 36, 40, 44, 48, 53, 58, 64, 70, 77, 84, 92, 100]);
+    expect(getCampaignAiTuning(15, 'fast_circuit_dry_asphalt')).toEqual({ engineLvl: 2, weightLvl: 1, chassisLvl: 1 });
+    for (const stage of getCampaignStages().filter((item) => item.stageNumber === 15)) {
+      const legendaryCount = stage.aiCarIds.filter((id) => CAR_BY_ID[id]?.rarity === 'Legendary').length;
+      expect(legendaryCount).toBeLessThanOrEqual(2);
+    }
+  });
+  it.each(['Performance', 'Slick'] as const)('%s tyres lose to Off-Road tyres off-road even with a maxed 4x4 car', (tyreType) => {
+    const base = CAR_BY_ID['nissan_gtr_nismo'];
+    expect(base).toBeDefined();
+    const roadCar = { ...base, id: `test_${tyreType}`, tyreType, groundClearance: 'High' } as CarSpec;
+    const offroadCar = { ...base, id: `test_offroad_${tyreType}`, tyreType: 'Off-Road', groundClearance: 'High' } as CarSpec;
+    const maxTuning = { engineLvl: 9, weightLvl: 9, chassisLvl: 9 };
+    const stock = { engineLvl: 0, weightLvl: 0, chassisLvl: 0 };
+    for (const trackId of ['forest_road_gravel', 'motocross_track_mud', 'forest_road_snow', 'slalom_test_ice']) {
+      const result = simulateRound(1, TRACK_BY_ID[trackId], roadCar, maxTuning, offroadCar, stock);
+      expect(result.winner).toBe('ai');
+    }
   });
   it('caps all difficulty levels at 35, 45, 58, 88 and 120 RQ', () => {
     const caps = { Peaceful: 35, Easy: 45, Medium: 58, Extreme: 88, Impossible: 120 };
