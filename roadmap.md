@@ -27,3 +27,9 @@
 - [x] Výrazne oslabiť Performance a Slick pneumatiky na všetkých neasfaltových povrchoch, aj pri 4x4.
 - [x] Zjemniť a splynuliť obtiažnosť 15 etáp kampane; finále má najviac 2 Legendary autá súpera.
 - [x] Doplniť testy nových pravidiel, skontrolovať build a overiť kampaň v prehliadači.
+
+## Tematické trate a nové mapy
+- [ ] Povoliť občasné opakovanie máp v náhodných závodoch.
+- [ ] Priradiť všetkým 45 etapám kampane tematicky správne mapy a povrchy bez zmeny odmien a RQ.
+- [ ] Pridať štyri nové mapy s vlastnou 3D trasou a predložiť ich návrhy.
+- [ ] Overiť výber tratí testami a nové 3D scény v prehliadači.

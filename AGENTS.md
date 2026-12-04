@@ -40,3 +40,6 @@ use the editor.
 - Urban tower footprints (not just centers) stay at least 65 scene units from every road sample and TV lateral zoom is capped; this keeps the moving camera corridor clear.
 - Race surface detail maps are deterministic local canvas textures, tracked by the scene disposer; this avoids remote loading failures and texture leaks between rounds.
 - Race canvases expose data-scene-ready after drawing; browser checks must wait for a real rendered frame.
+
+- Campaign itineraries are explicit five-round themes keyed by stable stage IDs in campaignThemes; normalize them before selecting opponents so maps and AI suitability stay aligned while save progress stays compatible.
+- New track archetypes need catalog sectors and explicit 3D control points; reuse disposer-owned surface textures and surface-aware scenery so physics, previews and resource cleanup remain consistent.

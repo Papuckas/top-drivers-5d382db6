@@ -256,6 +256,57 @@ export const ARCHETYPE_BLUEPRINTS: ArchetypeBlueprint[] = [
       { name: 'Blatistá zákruta', kind: 'corner', lengthFraction: 0.4, speedWeight: 0.25, handlingWeight: 0.75 },
     ],
   },
+  {
+    archetype: 'Autobahn Sprint',
+    category: 'Drag', distanceMeters: 3200,
+    weightSpeed: 0.92, weightHandling: 0.08,
+    hasSpeedBumps: false, isSteepClimb: false, isDeepTerrain: false,
+    allowedSurfaces: ['Dry Asphalt', 'Wet Asphalt'],
+    sectors: [
+      { name: 'Diaľničný nájazd', kind: 'launch', lengthFraction: 0.12, speedWeight: 0.85, handlingWeight: 0.15 },
+      { name: 'Dlhá rovinka', kind: 'straight', lengthFraction: 0.48, speedWeight: 1, handlingWeight: 0 },
+      { name: 'Rýchly oblúk', kind: 'corner', lengthFraction: 0.16, speedWeight: 0.65, handlingWeight: 0.35 },
+      { name: 'Koncový šprint', kind: 'straight', lengthFraction: 0.24, speedWeight: 1, handlingWeight: 0 },
+    ],
+  },
+  {
+    archetype: 'Nordic Circle',
+    category: 'Circuit', distanceMeters: 1400,
+    weightSpeed: 0.38, weightHandling: 0.62,
+    hasSpeedBumps: false, isSteepClimb: false, isDeepTerrain: false,
+    allowedSurfaces: ['Snow', 'Ice'],
+    sectors: [
+      { name: 'Zimný štart', kind: 'launch', lengthFraction: 0.15, speedWeight: 0.55, handlingWeight: 0.45 },
+      { name: 'Lesný oblúk', kind: 'corner', lengthFraction: 0.3, speedWeight: 0.2, handlingWeight: 0.8 },
+      { name: 'Severná rovinka', kind: 'straight', lengthFraction: 0.2, speedWeight: 0.85, handlingWeight: 0.15 },
+      { name: 'Ľadové esíčka', kind: 'slalom', lengthFraction: 0.35, speedWeight: 0.2, handlingWeight: 0.8 },
+    ],
+  },
+  {
+    archetype: 'Alpine Pass',
+    category: 'Twisty', distanceMeters: 1800,
+    weightSpeed: 0.3, weightHandling: 0.7,
+    hasSpeedBumps: false, isSteepClimb: false, isDeepTerrain: false,
+    allowedSurfaces: ['Dry Asphalt', 'Wet Asphalt', 'Snow'],
+    sectors: [
+      { name: 'Nájazd do priesmyku', kind: 'launch', lengthFraction: 0.12, speedWeight: 0.6, handlingWeight: 0.4 },
+      { name: 'Horské serpentíny', kind: 'corner', lengthFraction: 0.38, speedWeight: 0.15, handlingWeight: 0.85 },
+      { name: 'Stúpanie k sedlu', kind: 'climb', lengthFraction: 0.2, speedWeight: 0.5, handlingWeight: 0.5 },
+      { name: 'Zjazd do údolia', kind: 'corner', lengthFraction: 0.3, speedWeight: 0.2, handlingWeight: 0.8 },
+    ],
+  },
+  {
+    archetype: 'Desert Highway',
+    category: 'Drag', distanceMeters: 4000,
+    weightSpeed: 0.97, weightHandling: 0.03,
+    hasSpeedBumps: false, isSteepClimb: false, isDeepTerrain: false,
+    allowedSurfaces: ['Dry Asphalt'],
+    sectors: [
+      { name: 'Púštny štart', kind: 'launch', lengthFraction: 0.1, speedWeight: 0.9, handlingWeight: 0.1 },
+      { name: 'Rovinka cez púšť', kind: 'straight', lengthFraction: 0.55, speedWeight: 1, handlingWeight: 0 },
+      { name: 'Otvorený horizont', kind: 'straight', lengthFraction: 0.35, speedWeight: 1, handlingWeight: 0 },
+    ],
+  },
 ];
 
 export const SURFACE_LABELS_SK: Record<SurfaceType, string> = {

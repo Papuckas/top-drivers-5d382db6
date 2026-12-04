@@ -1,5 +1,6 @@
 import { CAR_BY_ID, CAR_CATALOG } from './cars';
 import { TRACK_BY_ID } from './tracks';
+import { CAMPAIGN_THEMES } from './campaignThemes';
 import {
   CampaignRegion,
   CampaignStage,
@@ -10,51 +11,6 @@ import {
 
 /** Stock RQ ceiling for each campaign stage; difficulty rises gradually instead of spiking. */
 export const CAMPAIGN_AI_RQ_CAPS = [24, 28, 32, 36, 40, 44, 48, 53, 58, 64, 70, 77, 84, 92, 100];
-
-const EXPANSION_TRACKS: Record<CampaignRegion, string[]> = {
-  USA: [
-    'city_streets_dry_asphalt',
-    '1_4_mile_drag_dry_asphalt',
-    'fast_circuit_wet_asphalt',
-    'twisty_road_dry_asphalt',
-    'test_bowl_dry_asphalt',
-    'city_streets_wet_asphalt',
-    'slalom_test_dry_asphalt',
-    'forest_road_gravel',
-    '1_2_mile_drag_wet_asphalt',
-    'karting_circuit_dry_asphalt',
-    'motocross_track_gravel',
-    'hill_climb_dry_asphalt',
-  ],
-  Európa: [
-    'fast_circuit_dry_asphalt',
-    'city_streets_dry_asphalt',
-    'twisty_road_wet_asphalt',
-    'karting_circuit_dry_asphalt',
-    '1_4_mile_drag_dry_asphalt',
-    'forest_road_wet_asphalt',
-    'g_force_test_dry_asphalt',
-    'slalom_test_wet_asphalt',
-    'forest_road_gravel',
-    'test_bowl_dry_asphalt',
-    'city_streets_snow',
-    'hill_climb_dry_asphalt',
-  ],
-  Ázia: [
-    'tokyo_loop_dry_asphalt',
-    'city_streets_dry_asphalt',
-    'twisty_road_dry_asphalt',
-    '1_4_mile_drag_dry_asphalt',
-    'tokyo_loop_wet_asphalt',
-    'karting_circuit_dry_asphalt',
-    'g_force_test_wet_asphalt',
-    'slalom_test_dry_asphalt',
-    'forest_road_gravel',
-    '1_2_mile_drag_dry_asphalt',
-    'city_streets_snow',
-    'hill_climb_dry_asphalt',
-  ],
-};
 
 const EXPANSION_TITLES: Record<CampaignRegion, string[]> = {
   USA: [
@@ -205,9 +161,12 @@ function firstClearPack(stageNumber: number): string | undefined {
 
 function normalizeStage(stage: CampaignStage): CampaignStage {
   const cap = CAMPAIGN_AI_RQ_CAPS[stage.stageNumber - 1] ?? 100;
+  const theme = CAMPAIGN_THEMES[stage.id];
+  if (!theme) throw new Error(`Missing campaign theme: ${stage.id}`);
+  const trackIds = theme.trackIds;
   const used = new Set<string>();
   let legendaryCount = 0;
-  const aiCarIds = stage.trackIds.map((trackId, index) => {
+  const aiCarIds = trackIds.map((trackId, index) => {
     const track = TRACK_BY_ID[trackId];
     const carId = selectCampaignCar(
       stage.aiCarIds[index],
@@ -226,6 +185,8 @@ function normalizeStage(stage: CampaignStage): CampaignStage {
 
   return {
     ...stage,
+    trackIds: [...trackIds],
+    subtitle: theme.subtitle,
     title:
       stage.stageNumber === 5 ? stage.title.replace('Finále:', 'Špeciál:') : stage.title,
     rqLimit: Math.min(580, 165 + (stage.stageNumber - 1) * 29),
@@ -237,8 +198,6 @@ function normalizeStage(stage: CampaignStage): CampaignStage {
 
 function generatedStage(region: CampaignRegion, stageNumber: number): CampaignStage {
   const prefix = region === 'Európa' ? 'eur' : region === 'Ázia' ? 'asia' : 'usa';
-  const pool = EXPANSION_TRACKS[region];
-  const trackIds = Array.from({ length: 5 }, (_, index) => pool[(stageNumber + index * 2) % pool.length]);
   return normalizeStage({
     id: `${prefix}_${stageNumber}`,
     region,
@@ -246,7 +205,7 @@ function generatedStage(region: CampaignRegion, stageNumber: number): CampaignSt
     title: EXPANSION_TITLES[region][stageNumber - 6],
     subtitle: 'Päť vyvážených tratí · výhra prináša peniaze na ďalšie autá a tuning',
     rqLimit: 165,
-    trackIds,
+    trackIds: [],
     aiCarIds: [],
     cashReward: 0,
   });

@@ -227,6 +227,30 @@ function getArchetypeControlPoints(archetype: TrackArchetype): {
           new THREE.Vector3(0, 0.08, 135),
         ],
       };
+    case "Autobahn Sprint":
+      return {
+        closed: false,
+        points: [[-24, 0.2, -140], [-24, 0.4, -65], [-20, 0.8, 5], [8, 1.2, 66], [22, 0.6, 140]]
+          .map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+      };
+    case "Nordic Circle":
+      return {
+        closed: true,
+        points: [[-72, 0.3, 52], [14, 0.4, 64], [76, 0.7, 28], [62, 0.5, -42], [8, 0.9, -60], [-24, 0.6, -16], [-72, 0.3, -42], [-90, 0.4, 8]]
+          .map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+      };
+    case "Alpine Pass":
+      return {
+        closed: false,
+        points: [[-105, 0.3, 66], [-56, 5, 46], [-68, 9, -2], [-22, 14, -40], [28, 18, -16], [-8, 22, 20], [48, 18, 52], [94, 8, 12], [112, 2, -50]]
+          .map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+      };
+    case "Desert Highway":
+      return {
+        closed: false,
+        points: [[-10, 0.2, -150], [-8, 0.4, -75], [0, 0.6, 0], [8, 0.4, 75], [10, 0.2, 150]]
+          .map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+      };
     case "Test Bowl":
       return {
         closed: true,
@@ -924,8 +948,8 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       color:
         track.archetype === "Tokyo Loop" || track.archetype === "City Streets"
           ? 0x89908c
-          : palette.terrainColor,
-      map: trackTex(createSurfaceDetailTexture(track.surface, true)),
+          : track.archetype === "Desert Highway" ? SURFACE_PALETTES.Gravel.roadColor : palette.terrainColor,
+      map: trackTex(createSurfaceDetailTexture(track.archetype === "Desert Highway" ? "Gravel" : track.surface, true)),
       roughness: 0.94,
       metalness: 0.02,
     }),
@@ -983,7 +1007,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
   group.add(mountains);
 
   // 2. Twin-Lane Road Ribbon + Kerbs/Shoulders
-  const roadHalfWidth = track.archetype === "Slalom Test" ? 7.2 : 5.2; // Separate wide lanes on Slalom Test (+3.5 / -3.5)
+  const roadHalfWidth = track.archetype === "Slalom Test" || track.archetype === "Autobahn Sprint" ? 7.2 : 5.2; // Separate wide lanes on Slalom Test (+3.5 / -3.5)
   const roadTex = trackTex(createRoadStripeTexture(palette.stripeColor, track.surface));
   const roadGeo = trackGeo(createRibbonGeometry(samples, closed, roadHalfWidth, 0.08));
   const roadMat = trackMat(
@@ -1260,7 +1284,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
   const isUrban = track.archetype === "City Streets" || track.archetype === "Tokyo Loop";
   const isCircuitOrDrag =
     track.category === "Drag" ||
-    track.archetype === "Fast Circuit" ||
+    track.category === "Circuit" ||
     track.archetype === "Karting Circuit" ||
     track.archetype === "Test Bowl" ||
     track.archetype === "G-Force Test";
@@ -1453,9 +1477,11 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
   } else {
     // Two-tier Alpine Pine Trees + Trackside Boulders
     const treeCount =
-      track.archetype === "Forest Road"
+      track.archetype === "Desert Highway"
+        ? 0
+        : track.archetype === "Forest Road" || track.archetype === "Nordic Circle"
         ? 125
-        : track.archetype === "Hill Climb" || track.archetype === "Twisty Road"
+        : track.archetype === "Hill Climb" || track.archetype === "Twisty Road" || track.archetype === "Alpine Pass"
           ? 95
           : track.archetype === "Motocross Track"
             ? 60
@@ -1611,7 +1637,10 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     if (
       track.category === "Offroad" ||
       track.archetype === "Twisty Road" ||
-      track.archetype === "Forest Road"
+      track.archetype === "Forest Road" ||
+      track.archetype === "Alpine Pass" ||
+      track.archetype === "Desert Highway" ||
+      track.archetype === "Nordic Circle"
     ) {
       const rockGeo = trackGeo(new THREE.DodecahedronGeometry(1.4, 0));
       const rockMat = trackMat(

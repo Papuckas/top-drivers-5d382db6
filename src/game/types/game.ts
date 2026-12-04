@@ -108,7 +108,11 @@ export type TrackArchetype =
   | 'Forest Road'
   | 'City Streets'
   | 'Hill Climb'
-  | 'Motocross Track';
+  | 'Motocross Track'
+  | 'Autobahn Sprint'
+  | 'Nordic Circle'
+  | 'Alpine Pass'
+  | 'Desert Highway';
 
 export type SectorKind = 'launch' | 'straight' | 'corner' | 'slalom' | 'bump' | 'climb' | 'offroad';
 

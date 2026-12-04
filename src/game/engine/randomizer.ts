@@ -223,7 +223,6 @@ export function generateRandomRaceScenario(
 
   // 1. Dry asphalt is most common, wet asphalt second and off-road last on every difficulty.
   const offroadSurfaces: SurfaceType[] = ['Snow', 'Ice', 'Mud', 'Gravel'];
-  const usedArchetypes = new Set<string>();
   const chosenTracks: Track[] = [];
 
   for (let i = 0; i < 5; i++) {
@@ -234,19 +233,9 @@ export function generateRandomRaceScenario(
         : roll < cfg.drySurfaceChance + cfg.wetSurfaceChance
           ? ['Wet Asphalt']
           : offroadSurfaces;
-    const pool = TRACK_CATALOG.filter(
-      (t) => !usedArchetypes.has(t.archetype) && desiredSurfaces.includes(t.surface)
-    );
-    // Prefer another asphalt surface before falling back to any unused archetype.
-    const asphaltFallback = TRACK_CATALOG.filter(
-      (t) =>
-        !usedArchetypes.has(t.archetype) &&
-        (t.surface === 'Dry Asphalt' || t.surface === 'Wet Asphalt')
-    );
-    const fallbackPool = TRACK_CATALOG.filter((t) => !usedArchetypes.has(t.archetype));
-    const candidates = pool.length > 0 ? pool : asphaltFallback.length > 0 ? asphaltFallback : fallbackPool;
-    const picked = candidates[Math.floor(Math.random() * candidates.length)];
-    usedArchetypes.add(picked.archetype);
+    // Independent draws allow the same map to appear again without forcing a repeat.
+    const pool = TRACK_CATALOG.filter((t) => desiredSurfaces.includes(t.surface));
+    const picked = pool[Math.floor(Math.random() * pool.length)];
     chosenTracks.push(picked);
   }
 
