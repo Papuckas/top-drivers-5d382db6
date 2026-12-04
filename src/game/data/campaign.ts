@@ -567,7 +567,7 @@ export const THEMATIC_CHALLENGES: ChallengeSpec[] = [
       'g_force_test_dry_asphalt',
       'karting_circuit_dry_asphalt',
       'twisty_road_dry_asphalt',
-      '1_4_mile_drag_dry_asphalt',
+      'alpine_pass_dry_asphalt',
     ],
     aiCarIds: [
       'caterham_r500',
@@ -590,8 +590,8 @@ export const THEMATIC_CHALLENGES: ChallengeSpec[] = [
       'city_streets_dry_asphalt',
       'city_streets_wet_asphalt',
       'city_streets_snow',
-      '1_4_mile_drag_wet_asphalt',
-      'karting_circuit_wet_asphalt',
+      'city_streets_wet_asphalt',
+      'city_streets_dry_asphalt',
     ],
     aiCarIds: [
       'volvo_v60_polestar',

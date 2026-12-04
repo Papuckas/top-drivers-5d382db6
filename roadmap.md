@@ -29,7 +29,7 @@
 - [x] Doplniť testy nových pravidiel, skontrolovať build a overiť kampaň v prehliadači.
 
 ## Tematické trate a nové mapy
-- [ ] Povoliť občasné opakovanie máp v náhodných závodoch.
-- [ ] Priradiť všetkým 45 etapám kampane tematicky správne mapy a povrchy bez zmeny odmien a RQ.
-- [ ] Pridať štyri nové mapy s vlastnou 3D trasou a predložiť ich návrhy.
-- [ ] Overiť výber tratí testami a nové 3D scény v prehliadači.
+- [x] Povoliť občasné opakovanie máp v náhodných závodoch.
+- [x] Priradiť všetkým 45 etapám kampane tematicky správne mapy a povrchy bez zmeny odmien a RQ.
+- [x] Pridať štyri nové mapy s vlastnou 3D trasou a predložiť ich návrhy.
+- [x] Overiť výber tratí 42 testami; nové 3D scény na počítači a mobile na šírku, skutočný závod so štartovacími autami a návrat do kampane bez chýb.
