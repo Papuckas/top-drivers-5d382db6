@@ -21,6 +21,7 @@ import {
 import { PACK_BY_ID } from "../data/campaign";
 import { SURFACE_LABELS_SK, SURFACE_THEME, TRACK_BY_ID } from "../data/tracks";
 import { simulateMatch } from "../engine/simulation";
+import { rqPerCar } from '../engine/raceBudget';
 import { useGame } from "../state/gameStore";
 import { BodyType, CarSpec, MatchSimulationResult, PlayerCar, RaceScenario } from "../types/game";
 import { CarCard } from "./CarCard";
@@ -369,6 +370,7 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
               <strong className={withinRqLimit ? "text-emerald-400" : "text-rose-400"}>
                 {usedRq} / {effectiveRqLimit}
               </strong>
+              <span className="ml-2 text-muted-foreground">· {rqPerCar(effectiveRqLimit)} RQ / auto</span>
               {profile.rqLevel < scenario.rqLimit && (
                 <span className="ml-1.5 text-[10px] text-amber-400">
                   (tvoj strop Lvl {profile.level})

@@ -1,0 +1,10 @@
+CREATE TABLE public.race_series (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text NOT NULL, races jsonb NOT NULL DEFAULT '[]'::jsonb, updated_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT ON public.race_series TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.race_series TO authenticated;
+GRANT ALL ON public.race_series TO service_role;
+ALTER TABLE public.race_series ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Everyone reads race series" ON public.race_series FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "Admins create race series" ON public.race_series FOR INSERT TO authenticated WITH CHECK (public.has_role(auth.uid(), 'admin'));
+CREATE POLICY "Admins update race series" ON public.race_series FOR UPDATE TO authenticated USING (public.has_role(auth.uid(), 'admin')) WITH CHECK (public.has_role(auth.uid(), 'admin'));
+CREATE POLICY "Admins delete race series" ON public.race_series FOR DELETE TO authenticated USING (public.has_role(auth.uid(), 'admin'));
+ALTER TABLE public.race_series ADD CONSTRAINT race_series_races_array CHECK (jsonb_typeof(races) = 'array');

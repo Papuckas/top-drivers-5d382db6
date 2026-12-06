@@ -33,3 +33,10 @@
 - [x] Priradiť všetkým 45 etapám kampane tematicky správne mapy a povrchy bez zmeny odmien a RQ.
 - [x] Pridať štyri nové mapy s vlastnou 3D trasou a predložiť ich návrhy.
 - [x] Overiť výber tratí 42 testami; nové 3D scény na počítači a mobile na šírku, skutočný závod so štartovacími autami a návrat do kampane bez chýb.
+
+## Aktuálna požiadavka: mapy, mobil a tematické závody
+- [ ] Odstrániť prerastanie terénu cez vozovku nových máp.
+- [ ] Zobraziť fotku, značku, model, rok a základné štatistiky áut na telefónoch.
+- [ ] Zmierniť súperov kampane od 12. etapy.
+- [ ] Globálna administrácia tematických sérií a závodov, AI randomizácia v celkovom RQ rozpočte.
+- [ ] Pri každom závode ukázať RQ na auto ako floor(limit / 5), testy a overenie.

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Lock, Shuffle, Play, AlertCircle } from "lucide-react";
 import { RaceMatchFlow } from "../components/RaceMatchFlow";
 import { AI_RQ_CAP, DIFFICULTY_CONFIGS } from "../engine/randomizer";
+import { rqPerCar } from '../engine/raceBudget';
 import { useGame } from "../state/gameStore";
 import { AppRoute, DifficultyLevel, RaceScenario } from "../types/game";
 
@@ -94,6 +95,7 @@ export const RandomRacePage: React.FC<RandomRacePageProps> = ({ onNavigate }) =>
         </div>
         <div className="font-mono text-xs text-slate-300 border border-white/10 bg-[#0E131B] px-3 py-2 rounded-sm">
           Aktuálny limit garáže: <strong className="text-amber-400">{profile.rqLevel} RQ</strong>
+          <span> · {rqPerCar(profile.rqLevel)} RQ / auto</span>
         </div>
       </div>
 

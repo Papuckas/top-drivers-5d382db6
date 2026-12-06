@@ -43,8 +43,8 @@ describe('completed game rules', () => {
     expect(getCampaignAiTuning(1, 'tokyo_loop_dry_asphalt')).toEqual({ engineLvl: 0, weightLvl: 0, chassisLvl: 0 });
   });
   it('keeps campaign RQ growth gentle and limits each final stage to two Legendary opponents', () => {
-    expect(CAMPAIGN_AI_RQ_CAPS).toEqual([24, 28, 32, 36, 40, 44, 48, 53, 58, 64, 70, 77, 84, 92, 100]);
-    expect(getCampaignAiTuning(15, 'fast_circuit_dry_asphalt')).toEqual({ engineLvl: 2, weightLvl: 1, chassisLvl: 1 });
+    expect(CAMPAIGN_AI_RQ_CAPS).toEqual([24, 28, 32, 36, 40, 44, 48, 53, 58, 64, 70, 72, 75, 78, 82]);
+    expect(getCampaignAiTuning(15, 'fast_circuit_dry_asphalt')).toEqual({ engineLvl: 1, weightLvl: 1, chassisLvl: 1 });
     for (const stage of getCampaignStages().filter((item) => item.stageNumber === 15)) {
       const legendaryCount = stage.aiCarIds.filter((id) => CAR_BY_ID[id]?.rarity === 'Legendary').length;
       expect(legendaryCount).toBeLessThanOrEqual(2);

@@ -43,3 +43,5 @@ use the editor.
 
 - Campaign itineraries are explicit five-round themes keyed by stable stage IDs in campaignThemes; normalize them before selecting opponents so maps and AI suitability stay aligned while save progress stays compatible.
 - New track archetypes need catalog sectors and explicit 3D control points; reuse disposer-owned surface textures and surface-aware scenery so physics, previews and resource cleanup remain consistent.
+- Terrain vertices must remain below the minimum road elevation throughout a road-width plus grid-diagonal envelope; this prevents terrain triangles intersecting sloped roads and hairpins.
+- Admin thematic series are shared RLS-protected race_series rows with stable race IDs; player completion uses those IDs and AI randomization reserves remaining slots within a total team budget.

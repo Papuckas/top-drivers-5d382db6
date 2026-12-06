@@ -1,6 +1,9 @@
 import React, { useState } from "react";
 import { CheckCircle2, Play, Trophy } from "lucide-react";
 import { RaceMatchFlow } from "../components/RaceMatchFlow";
+import { ThematicSeriesList } from '../components/ThematicSeriesList';
+import { rqPerCar } from '../engine/raceBudget';
+import type { ThematicRace } from '../data/raceSeries';
 import { getCampaignStages, PACK_BY_ID, THEMATIC_CHALLENGES } from "../data/campaign";
 import { getCampaignAiTuning } from "../data/campaignExpansion";
 import { CAR_BY_ID, CAR_CATALOG } from "../data/cars";
@@ -76,6 +79,17 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
     });
   };
 
+  const startThematicRace = (race: ThematicRace, title: string) => {
+    setActiveScenario({ scenario: {
+      id: `series_${race.id}_${Date.now()}`, mode: 'challenge', title: `${title} · ${race.title}`,
+      subtitle: 'Tematická séria', sourceId: race.id, rqLimit: race.rqLimit,
+      cashRewardBase: race.cashReward,
+      bonusPackId: profile.completedChallengeIds.includes(race.id) ? undefined : race.bonusPackId,
+      rounds: race.trackIds.map((trackId, index) => ({ roundNumber: index + 1, trackId,
+        aiCarId: race.aiCarIds[index], aiTuning: { engineLvl: 0, weightLvl: 0, chassisLvl: 0 } })),
+    } });
+  };
+
   if (activeScenario) {
     return (
       <RaceMatchFlow
@@ -140,7 +154,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
                   : "text-slate-300 hover:text-white"
               }`}
             >
-              Tematické výzvy (4)
+              Tematické výzvy
             </button>
           </div>
         </div>
@@ -219,6 +233,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
                       <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
                         <span className="text-slate-200 font-semibold">
                           Limit {Math.min(profile.rqLevel, stage.rqLimit)} RQ
+                          {' · '}{rqPerCar(Math.min(profile.rqLevel, stage.rqLimit))} RQ / auto
                         </span>
                         {profile.rqLevel < stage.rqLimit && (
                           <span className="text-[11px] text-amber-400">
@@ -283,6 +298,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <ThematicSeriesList onStart={startThematicRace} />
           {THEMATIC_CHALLENGES.map((chal) => {
             const cleared = profile.completedChallengeIds.includes(chal.id);
             const bonusPack = chal.bonusPackId ? PACK_BY_ID[chal.bonusPackId] : null;
@@ -310,6 +326,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
                   </h2>
                   <p className="text-sm text-slate-300">{chal.subtitle}</p>
                   <div className="text-xs font-mono text-amber-300 pt-1">{chal.ruleSummary}</div>
+                  <div className="text-xs font-mono text-muted-foreground">Limit {Math.min(profile.rqLevel, chal.rqLimit)} RQ · {rqPerCar(Math.min(profile.rqLevel, chal.rqLimit))} RQ / auto</div>
                 </div>
 
                 <div className="flex items-center justify-between pt-4 border-t border-white/10">

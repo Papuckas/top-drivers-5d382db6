@@ -1,4 +1,6 @@
 import { AdventAdminEditor } from '../components/AdventAdminEditor';
+import { RaceSeriesAdminEditor } from '../components/RaceSeriesAdminEditor';
+import { Button } from '@/components/ui/button';
 import React, { useMemo, useState } from 'react';
 import { Plus, Upload, Trash2, Search, Download, Check, Copy, Pencil, RotateCcw, Save, X, ShieldCheck, Lock } from 'lucide-react';
 import { CarCard } from '../components/CarCard';
@@ -52,7 +54,7 @@ export const AdminPage: React.FC = () => {
     grantCarToGarage,
   } = useGame();
 
-  const [tab, setTab] = useState<'create' | 'catalog' | 'bulk' | 'advent'>('create');
+  const [tab, setTab] = useState<'create' | 'catalog' | 'bulk' | 'advent' | 'races'>('create');
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [editingCarId, setEditingCarId] = useState<string | null>(null);
   const [adminPass, setAdminPass] = useState('');
@@ -462,7 +464,7 @@ export const AdminPage: React.FC = () => {
       )}
 
       {/* Tabs */}
-      <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#141922] border border-slate-800">
+      <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#141922] border border-slate-800">
         <button
           type="button"
           onClick={() => setTab('create')}
@@ -499,6 +501,7 @@ export const AdminPage: React.FC = () => {
         >
           Adventný kalendár
         </button>
+        <Button variant={tab === 'races' ? 'default' : 'ghost'} onClick={() => setTab('races')}>Tematické závody</Button>
       </div>
 
       {statusMsg && (
@@ -521,6 +524,7 @@ export const AdminPage: React.FC = () => {
       )}
 
       {tab === 'advent' && <AdventAdminEditor />}
+      {tab === 'races' && <RaceSeriesAdminEditor />}
 
       {/* TAB 1: CREATE OR EDIT VEHICLE */}
       {tab === 'create' && (

@@ -102,6 +102,28 @@ export type Database = {
         }
         Relationships: []
       }
+      race_series: {
+        Row: {
+          id: string
+          races: NonNullable<Json>
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          races?: NonNullable<Json>
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          races?: NonNullable<Json>
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string

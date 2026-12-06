@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { roadEnvelope } from './terrainClearance';
 import { SurfaceType, Track, TrackArchetype } from "../../types/game";
 
 export type TimeOfDay = "day" | "sunset" | "night";
@@ -900,7 +901,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
   group.add(skyDome);
 
   // 1. Extended Terrain Floor
-  const terrainGeo = trackGeo(new THREE.PlaneGeometry(660, 660, 60, 60));
+  const terrainGeo = trackGeo(new THREE.PlaneGeometry(660, 660, 120, 120));
   terrainGeo.rotateX(-Math.PI / 2);
 
   const posAttr = terrainGeo.attributes.position as THREE.BufferAttribute;
@@ -908,19 +909,10 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     const vx = posAttr.getX(i);
     const vz = posAttr.getZ(i);
 
-    let minDist = Infinity;
-    let nearestY = 0;
-    for (let s = 0; s < samples.length; s += 8) {
-      const sp = samples[s].position;
-      const dx = vx - sp.x;
-      const dz = vz - sp.z;
-      const d2 = dx * dx + dz * dz;
-      if (d2 < minDist) {
-        minDist = d2;
-        nearestY = sp.y;
-      }
-    }
-    const dist = Math.sqrt(minDist);
+    // Include the whole grid triangle, not just its vertices or sparse road centers.
+    const { distance: dist, nearestY, ceiling } = roadEnvelope(
+      vx, vz, spacedPts, 8.2 + Math.SQRT2 * 5.5,
+    );
     const blend = Math.min(1, Math.max(0, (dist - 12) / 30));
     let hill =
       Math.sin(vx * 0.035) * Math.cos(vz * 0.035) * 2.4 + Math.sin(vx * 0.08 + vz * 0.06) * 0.9;
@@ -929,7 +921,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       const zSlope = Math.max(0, (vz + 96) * 0.178);
       const ridgeBoost = Math.min(18, Math.max(0, Math.abs(vx) - 8) * 0.32);
       const baseSlopeY = zSlope + ridgeBoost;
-      posAttr.setY(i, baseSlopeY + hill * 0.45 * blend - 0.18);
+      posAttr.setY(i, Math.min(baseSlopeY + hill * 0.45 * blend - 0.18, ceiling - 0.8));
       continue;
     } else if (track.archetype === "Tokyo Loop" || track.archetype === "Slalom Test") {
       hill = 0;
@@ -939,7 +931,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       track.archetype === "Tokyo Loop" || track.archetype === "Slalom Test"
         ? -0.15
         : nearestY - 0.14;
-    posAttr.setY(i, baseTerrainY * (1 - blend * 0.65) + hill * blend - 0.16);
+    posAttr.setY(i, Math.min(baseTerrainY * (1 - blend * 0.65) + hill * blend - 0.16, ceiling - 0.8));
   }
   terrainGeo.computeVertexNormals();
 
@@ -957,6 +949,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
   terrainMat.bumpMap = terrainMat.map;
   terrainMat.bumpScale = track.surface === "Snow" ? 0.12 : 0.28;
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+  terrainMesh.name = 'race-terrain';
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
 
@@ -1024,6 +1017,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     }),
   );
   const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+  roadMesh.name = 'race-road';
   roadMesh.receiveShadow = true;
   group.add(roadMesh);
 

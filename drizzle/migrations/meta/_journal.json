@@ -29,6 +29,13 @@
       "when": 1796160366734,
       "tag": "0003_create_advent_calendar",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796544956909,
+      "tag": "0004_thematic_race_series",
+      "breakpoints": true
     }
   ]
 }
