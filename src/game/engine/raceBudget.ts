@@ -12,9 +12,16 @@ export function randomizeAiTeam(catalog: CarSpec[], budget: number, random = Mat
   const result: string[] = [];
   let remaining = Math.floor(budget);
   for (let slot = 0; slot < 5; slot++) {
-    const affordable = pool.filter(car => {
-      const reserve = pool.filter(other => other.id !== car.id).slice(0, 4 - slot)
-        .reduce((sum, other) => sum + other.rq, 0);
+    const affordable = pool.filter((car, carIndex) => {
+      let reserve = 0;
+      let reserved = 0;
+      for (let index = 0; index < pool.length && reserved < 4 - slot; index++) {
+        if (index === carIndex) continue;
+        const other = pool[index];
+        if (!other) continue;
+        reserve += other.rq;
+        reserved++;
+      }
       return car.rq + reserve <= remaining;
     });
     const car = affordable[Math.min(affordable.length - 1, Math.floor(random() * affordable.length))];

@@ -42,7 +42,7 @@ export function useRaceSeries() {
 export async function saveRaceSeries(series: RaceSeries) {
   validateSeries(series);
   const { data, error } = await supabase.from('race_series').upsert({
-    id: series.id, title: series.title.trim(), races: series.races as unknown as Json,
+    id: series.id, title: series.title.trim(), races: series.races as unknown as NonNullable<Json>,
     updated_at: new Date().toISOString(),
   }).select('id');
   if (error || !data?.length) throw new Error('Uloženie série zlyhalo; over oprávnenie správcu.');
