@@ -17,9 +17,9 @@ describe('race budgets', () => {
     }
   });
   it('rejects budgets that cannot fit five cars instead of exceeding the budget', () => expect(() => randomizeAiTeam(CAR_CATALOG, 1)).toThrow());
-  it('caps late campaign opponents at 72, 75, 78 and 82 RQ', () => {
-    for (const stage of getCampaignStages().filter(stage => stage.stageNumber >= 12)) {
-      const cap = [72, 75, 78, 82][stage.stageNumber - 12];
+  it('caps the final five campaign stages at 65, 66, 68, 70 and 72 RQ', () => {
+    for (const stage of getCampaignStages().filter(stage => stage.stageNumber >= 11)) {
+      const cap = [65, 66, 68, 70, 72][stage.stageNumber - 11];
       expect(Math.max(...stage.aiCarIds.map(id => CAR_BY_ID[id]?.rq ?? Infinity))).toBeLessThanOrEqual(cap);
     }
   });

@@ -10,7 +10,7 @@ import {
 } from '../types/game';
 
 /** Stock RQ ceiling for each campaign stage; difficulty rises gradually instead of spiking. */
-export const CAMPAIGN_AI_RQ_CAPS = [24, 28, 32, 36, 40, 44, 48, 53, 58, 64, 70, 72, 75, 78, 82];
+export const CAMPAIGN_AI_RQ_CAPS = [24, 28, 32, 36, 40, 44, 48, 53, 58, 64, 65, 66, 68, 70, 72];
 
 const EXPANSION_TITLES: Record<CampaignRegion, string[]> = {
   USA: [
@@ -160,7 +160,7 @@ function firstClearPack(stageNumber: number): string | undefined {
 }
 
 function normalizeStage(stage: CampaignStage): CampaignStage {
-  const cap = CAMPAIGN_AI_RQ_CAPS[stage.stageNumber - 1] ?? 82;
+  const cap = CAMPAIGN_AI_RQ_CAPS[stage.stageNumber - 1] ?? 72;
   const theme = CAMPAIGN_THEMES[stage.id];
   if (!theme) throw new Error(`Missing campaign theme: ${stage.id}`);
   const trackIds = theme.trackIds;
@@ -222,7 +222,7 @@ export function expandAndBalanceCampaign(baseStages: CampaignStage[]): CampaignS
 
 /** A campaign opponent receives one upgrade at a time, never the same level in all three branches. */
 export function getCampaignAiTuning(stageNumber: number, trackId: string): TuningLevels {
-  const total = Math.min(3, Math.floor((stageNumber - 1) / 3));
+  const total = stageNumber >= 11 ? 2 : Math.min(3, Math.floor((stageNumber - 1) / 3));
   const track = TRACK_BY_ID[trackId];
   const order: (keyof TuningLevels)[] =
     track?.category === 'Drag'

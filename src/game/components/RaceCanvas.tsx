@@ -1448,9 +1448,6 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
                           />
                         </div>
                       )}
-                      <div className="race-photo-identity">
-                        {side.car.make} · {side.car.year}<br />{side.car.model}
-                      </div>
                     </div>
 
                     <div className="min-w-0 flex-1">
@@ -1492,6 +1489,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
                             {side.car.make}
                           </span>
                           {side.car.model}
+                          <span className="text-muted-foreground font-normal ml-1">{side.car.year}</span>
                         </div>
 
                         <div className="race-hud-secondary hidden lg:flex items-center gap-1.5 shrink-0 tabular-nums">

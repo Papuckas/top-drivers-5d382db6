@@ -1,6 +1,9 @@
 import React, { useState } from "react";
-import { CheckCircle2, Play, Trophy } from "lucide-react";
+import { CheckCircle2, Play } from "lucide-react";
 import { RaceMatchFlow } from "../components/RaceMatchFlow";
+import { ThematicRaceCard } from '../components/ThematicRaceCard';
+import { useRaceSeries } from '../data/raceSeries';
+import { countRaceContent } from '../engine/raceCounts';
 import { ThematicSeriesList } from '../components/ThematicSeriesList';
 import { rqPerCar } from '../engine/raceBudget';
 import type { ThematicRace } from '../data/raceSeries';
@@ -18,6 +21,8 @@ interface CampaignPageProps {
 export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campaign" }) => {
   const { profile } = useGame();
   const CAMPAIGN_STAGES = getCampaignStages();
+  const { data: series = [], isPending: seriesPending, error: seriesError } = useRaceSeries();
+  const counts = countRaceContent(CAMPAIGN_STAGES, THEMATIC_CHALLENGES, series, profile.completedCampaignIds, profile.completedChallengeIds);
   const [tab, setTab] = useState<"campaign" | "challenges">(initialTab);
   const [region, setRegion] = useState<CampaignRegion>("USA");
   const [activeScenario, setActiveScenario] = useState<{
@@ -143,7 +148,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
                   : "text-slate-300 hover:text-white"
               }`}
             >
-              Kampaň (3 × 15)
+              Kampaň ({counts.campaignTotal} závodov)
             </button>
             <button
               type="button"
@@ -154,7 +159,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
                   : "text-slate-300 hover:text-white"
               }`}
             >
-              Tematické výzvy
+              Tematické výzvy ({counts.thematicTotal})
             </button>
           </div>
         </div>
@@ -168,6 +173,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
               const cleared = CAMPAIGN_STAGES.filter(
                 (s) => s.region === r && profile.completedCampaignIds.includes(s.id),
               ).length;
+              const total = CAMPAIGN_STAGES.filter(s => s.region === r).length;
               const active = region === r;
               return (
                 <button
@@ -189,13 +195,13 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
                       {r}
                     </span>
                     <span className="font-mono text-xs text-slate-300 tabular-nums">
-                      {cleared}/15
+                      {cleared}/{total}
                     </span>
                   </div>
                   <div className="h-1 w-full bg-white/10 mt-2 overflow-hidden">
                     <div
                       className={`h-full ${active ? "bg-amber-400" : "bg-slate-500"}`}
-                      style={{ width: `${(cleared / 15) * 100}%` }}
+                      style={{ width: `${(cleared / Math.max(1, total)) * 100}%` }}
                     />
                   </div>
                 </button>
@@ -298,58 +304,15 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <ThematicSeriesList onStart={startThematicRace} />
-          {THEMATIC_CHALLENGES.map((chal) => {
-            const cleared = profile.completedChallengeIds.includes(chal.id);
-            const bonusPack = chal.bonusPackId ? PACK_BY_ID[chal.bonusPackId] : null;
-            return (
-              <div
-                key={chal.id}
-                className="rounded-lg border border-white/10 bg-[#0E131B] p-6 flex flex-col justify-between gap-5"
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider">
-                    <span className="text-sky-400 font-semibold inline-flex items-center gap-1.5">
-                      <Trophy className="w-3.5 h-3.5" />
-                      Špeciálna výzva
-                    </span>
-                    {cleared && (
-                      <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Splnené
-                      </span>
-                    )}
-                  </div>
-
-                  <h2 className="font-display text-2xl font-extrabold uppercase text-white">
-                    {chal.title}
-                  </h2>
-                  <p className="text-sm text-slate-300">{chal.subtitle}</p>
-                  <div className="text-xs font-mono text-amber-300 pt-1">{chal.ruleSummary}</div>
-                  <div className="text-xs font-mono text-muted-foreground">Limit {Math.min(profile.rqLevel, chal.rqLimit)} RQ · {rqPerCar(Math.min(profile.rqLevel, chal.rqLimit))} RQ / auto</div>
-                </div>
-
-                <div className="flex items-center justify-between pt-4 border-t border-white/10">
-                  <div className="text-xs font-mono tabular-nums">
-                    <span className="font-bold text-amber-400">
-                      +${chal.cashReward.toLocaleString("sk-SK")}
-                    </span>
-                    {bonusPack && !cleared && (
-                      <span className="text-emerald-400"> · +{bonusPack.name}</span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => startChallenge(chal)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
-                  >
-                    <Play className="w-3.5 h-3.5" />
-                    Vstúpiť do výzvy
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+          <div className="col-span-full text-xs font-mono text-muted-foreground">{counts.themeTotal} tém · {counts.thematicCompleted} / {counts.thematicTotal} splnených závodov</div>
+          {seriesPending && <p className="col-span-full">Načítavam tematické série…</p>}
+          {seriesError && <p className="col-span-full" role="alert">{seriesError.message}</p>}
+          {THEMATIC_CHALLENGES.map(chal => <ThematicRaceCard key={chal.id}
+            title={chal.title} subtitle={chal.subtitle} ruleSummary={chal.ruleSummary}
+            limit={Math.min(profile.rqLevel, chal.rqLimit)} cashReward={chal.cashReward}
+            bonusPackId={chal.bonusPackId} trackIds={chal.trackIds}
+            cleared={profile.completedChallengeIds.includes(chal.id)} onStart={() => startChallenge(chal)} />)}
+          <ThematicSeriesList series={series} onStart={startThematicRace} />
         </div>
       )}
     </div>

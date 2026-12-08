@@ -1,6 +1,9 @@
 import React, { useState } from "react";
 import { ArrowRight, Flag, Gift, Lock, Shuffle, Trophy } from "lucide-react";
 import { countAvailableAdventDays, isAdventSeason } from "../engine/advent";
+import { getCampaignStages, THEMATIC_CHALLENGES } from '../data/campaign';
+import { useRaceSeries } from '../data/raceSeries';
+import { countRaceContent } from '../engine/raceCounts';
 import { CAR_CATALOG } from "../data/cars";
 import { computeDeckRqSample, getLevelProgress } from "../engine/progression";
 import { useGame } from "../state/gameContext";
@@ -12,6 +15,8 @@ interface MainMenuPageProps {
 
 export const MainMenuPage: React.FC<MainMenuPageProps> = ({ onNavigate }) => {
   const { profile, randomRaceUnlocked, adventDays } = useGame();
+  const { data: series = [], isPending: seriesPending, error: seriesError } = useRaceSeries();
+  const counts = countRaceContent(getCampaignStages(), THEMATIC_CHALLENGES, series, profile.completedCampaignIds, profile.completedChallengeIds);
   const adventNow = new Date();
   const adventOpen = isAdventSeason(adventNow);
   const adventWaiting = countAvailableAdventDays(profile, adventDays, adventNow);
@@ -175,7 +180,7 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({ onNavigate }) => {
             Výber herného režimu
           </h2>
           <span className="font-mono text-xs text-slate-400">
-            Kampaň: {profile.completedCampaignIds.length} / 15 etáp
+            Kampaň: {counts.campaignCompleted} / {counts.campaignTotal} závodov
           </span>
         </div>
 
@@ -200,14 +205,14 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({ onNavigate }) => {
 
             <div className="relative z-10 space-y-2.5">
               <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-amber-400">
-                <span>Základný singleplayer · 3 regióny</span>
+                <span>Základný singleplayer · {counts.regionTotal} regióny</span>
                 <Flag className="w-4 h-4" />
               </div>
               <h3 className="font-display text-3xl font-extrabold uppercase text-white group-hover:text-amber-300 transition-colors">
                 Kampaň (USA · Európa · Ázia)
               </h3>
               <p className="text-sm text-slate-300 leading-relaxed max-w-md">
-                15 postupných etáp cez 3 svetové regióny. Získavaj Cash a prvé balíčky kariet za
+                {counts.campaignTotal} závodov v {counts.regionTotal} svetových regiónoch. Získavaj Cash a prvé balíčky kariet za
                 víťazstvo v každom regióne.
               </p>
             </div>
@@ -216,11 +221,11 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({ onNavigate }) => {
               <div className="h-1 bg-white/10 overflow-hidden">
                 <div
                   className="h-full bg-amber-400"
-                  style={{ width: `${(profile.completedCampaignIds.length / 15) * 100}%` }}
+                  style={{ width: `${(counts.campaignCompleted / Math.max(1, counts.campaignTotal)) * 100}%` }}
                 />
               </div>
               <div className="flex items-center justify-between text-xs font-mono font-semibold text-amber-400">
-                <span>{profile.completedCampaignIds.length} / 15 dokončených</span>
+                <span>{counts.campaignCompleted} / {counts.campaignTotal} dokončených</span>
                 <span>Vstúpiť →</span>
               </div>
             </div>
@@ -234,7 +239,7 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({ onNavigate }) => {
           >
             <div className="space-y-2.5">
               <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-sky-400">
-                <span>Špeciálne série</span>
+                <span>Špeciálne série · {seriesPending ? "…" : counts.themeTotal} tém</span>
                 <Trophy className="w-4 h-4" />
               </div>
               <h3 className="font-display text-2xl font-extrabold uppercase text-white group-hover:text-sky-300 transition-colors">
@@ -246,7 +251,7 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({ onNavigate }) => {
               </p>
             </div>
             <div className="flex items-center justify-between pt-3 border-t border-white/10 text-xs font-mono font-semibold text-sky-400">
-              <span>{profile.completedChallengeIds.length} / 4 splnených</span>
+              <span>{seriesError ? "Počty nedostupné" : seriesPending ? "Načítavam počty…" : `${counts.thematicCompleted} / ${counts.thematicTotal} splnených závodov`}</span>
               <span>Vstúpiť →</span>
             </div>
           </a>

@@ -69,9 +69,6 @@ const CarPreviewVisual: React.FC<{ car: CarSpec; badgeText?: string }> = ({ car,
           <CarIllustration bodyType={car.bodyType} accentColor={car.accentColor} />
         </div>
       )}
-      <div className="absolute top-1 right-1 text-[10px] font-mono text-slate-200 bg-[#080B10]/85 border border-white/10 px-1.5 py-0.5 tabular-nums">
-        {badgeText ?? `${car.year} · ${BODY_TYPE_LABELS_SK[car.bodyType]}`}
-      </div>
     </div>
   );
 };
