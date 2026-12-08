@@ -47,7 +47,7 @@ const CLEARANCE_SHORT: Record<string, string> = {
   High: "HIGH",
 };
 
-const CarPreviewVisual: React.FC<{ car: CarSpec; badgeText?: string }> = ({ car, badgeText }) => {
+const CarPreviewVisual: React.FC<{ car: CarSpec }> = ({ car }) => {
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {

@@ -42,7 +42,7 @@
 - [ ] Pri každom závode ukázať RQ na auto ako floor(limit / 5), testy a overenie.
 
 ## Menu a zjednotenie tematických závodov
-- [ ] Zjednotiť vzhľad a voľný výber adminových a základných tematických závodov.
-- [ ] Počítať aktuálne závody, témy a dokončenia z platného obsahu.
-- [ ] Odstrániť textové prekrytia fotiek pri príprave aj počas závodu.
-- [ ] Zľahčiť etapy 11–15, overiť testami a v prehliadači.
+- [x] Zjednotiť vzhľad a voľný výber adminových a základných tematických závodov.
+- [x] Počítať aktuálne závody, témy a dokončenia z platného obsahu.
+- [x] Odstrániť textové prekrytia fotiek pri príprave aj počas závodu.
+- [x] Zľahčiť etapy 11–15, overiť testami a v prehliadači.
