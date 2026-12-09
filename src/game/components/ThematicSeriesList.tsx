@@ -1,6 +1,7 @@
 import type { RaceSeries, ThematicRace } from '../data/raceSeries';
 import { ThematicRaceCard } from './ThematicRaceCard';
 import { useGame } from '../state/gameContext';
+import { summarizeRaceRequirements } from '../engine/raceRequirements';
 
 export function ThematicSeriesList({ series, onStart }: { series: RaceSeries[]; onStart: (race: ThematicRace, title: string) => void }) {
   const { profile } = useGame();
@@ -12,6 +13,7 @@ export function ThematicSeriesList({ series, onStart }: { series: RaceSeries[]; 
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{section.races.map(race => <ThematicRaceCard key={race.id}
         title={race.title} subtitle={section.title} limit={Math.min(profile.rqLevel, race.rqLimit)}
+        ruleSummary={summarizeRaceRequirements(race.requirements)}
         cashReward={race.cashReward} bonusPackId={race.bonusPackId} trackIds={race.trackIds}
         cleared={profile.completedChallengeIds.includes(race.id)} onStart={() => onStart(race, section.title)} />)}</div>
     </section>)}

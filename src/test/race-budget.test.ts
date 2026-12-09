@@ -3,6 +3,9 @@ import { CAR_BY_ID, CAR_CATALOG } from '@/game/data/cars';
 import { randomizeAiTeam, rqPerCar } from '@/game/engine/raceBudget';
 import { getCampaignStages } from '@/game/data/campaign';
 import { validateSeries } from '@/game/data/raceSeries';
+import { getCampaignAiTuning } from '@/game/data/campaignExpansion';
+import { TRACK_BY_ID } from '@/game/data/tracks';
+import { simulateRound } from '@/game/engine/simulation';
 
 describe('race budgets', () => {
   it.each([[175, 35], [194, 38], [230, 46], [571, 114]])('rounds %i / 5 down to %i', (limit, average) => expect(rqPerCar(limit)).toBe(average));
@@ -21,6 +24,19 @@ describe('race budgets', () => {
     for (const stage of getCampaignStages().filter(stage => stage.stageNumber >= 11)) {
       const cap = [65, 66, 68, 70, 72][stage.stageNumber - 11];
       expect(Math.max(...stage.aiCarIds.map(id => CAR_BY_ID[id]?.rq ?? Infinity))).toBeLessThanOrEqual(cap);
+    }
+  });
+  it('gives every all-offroad campaign stage one stock Slick opponent that can be beaten', () => {
+    const offroadStages = getCampaignStages().filter(stage => stage.trackIds.every(id => !['Dry Asphalt', 'Wet Asphalt'].includes(TRACK_BY_ID[id]?.surface ?? '')));
+    expect(offroadStages.length).toBeGreaterThan(0);
+    const raptor = CAR_BY_ID['ford_f150_raptor'];
+    for (const stage of offroadStages) {
+      const weakIndex = stage.trackIds.findIndex((trackId, index) => ['Mud', 'Snow', 'Ice'].includes(TRACK_BY_ID[trackId]?.surface ?? '') && CAR_BY_ID[stage.aiCarIds[index]]?.tyreType === 'Slick');
+      expect(weakIndex, stage.id).toBeGreaterThanOrEqual(0);
+      const weakId = stage.aiCarIds[weakIndex];
+      expect(getCampaignAiTuning(stage.stageNumber, stage.trackIds[weakIndex], weakId)).toEqual({ engineLvl: 0, weightLvl: 0, chassisLvl: 0 });
+      const result = simulateRound(weakIndex + 1, TRACK_BY_ID[stage.trackIds[weakIndex]], raptor, { engineLvl: 0, weightLvl: 0, chassisLvl: 0 }, CAR_BY_ID[weakId], { engineLvl: 0, weightLvl: 0, chassisLvl: 0 });
+      expect(result.winner, stage.id).toBe('player');
     }
   });
   it('rejects manually edited opponents exceeding the AI team budget', () => {

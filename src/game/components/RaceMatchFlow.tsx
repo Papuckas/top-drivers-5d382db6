@@ -22,6 +22,7 @@ import { PACK_BY_ID } from "../data/campaign";
 import { SURFACE_LABELS_SK, SURFACE_THEME, TRACK_BY_ID } from "../data/tracks";
 import { simulateMatch } from "../engine/simulation";
 import { rqPerCar } from '../engine/raceBudget';
+import { selectQuickTeam } from '../engine/quickSelect';
 import { useGame } from "../state/gameStore";
 import { BodyType, CarSpec, MatchSimulationResult, PlayerCar, RaceScenario } from "../types/game";
 import { CarCard } from "./CarCard";
@@ -150,6 +151,7 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
       .filter((item) => {
         const spec = CAR_BY_ID[item.carId];
         if (!spec) return false;
+        if (filterCheck && !filterCheck(spec)) return false;
         if (
           q &&
           !`${spec.make} ${spec.model} ${spec.tags.join(" ")} ${spec.country}`
@@ -191,6 +193,7 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
     countryFilter,
     decadeFilter,
     sortBy,
+    filterCheck,
   ]);
 
   const resetFilters = () => {
@@ -224,71 +227,7 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
   };
 
   const handleAutoAssign = () => {
-    const eligible = profile.garage.filter((item) => {
-      const spec = CAR_BY_ID[item.carId];
-      if (!spec) return false;
-      return filterCheck ? filterCheck(spec) : true;
-    });
-    if (eligible.length < 5) return;
-
-    const remaining = [...eligible];
-    const picked: (string | null)[] = [null, null, null, null, null];
-    let rqRunning = 0;
-
-    const minRqPossible = [...eligible]
-      .sort((a, b) => (CAR_BY_ID[a.carId]?.rq ?? 0) - (CAR_BY_ID[b.carId]?.rq ?? 0))
-      .slice(0, 5)
-      .reduce((s, g) => s + (CAR_BY_ID[g.carId]?.rq ?? 0), 0);
-    if (minRqPossible > effectiveRqLimit) return;
-
-    scenario.rounds.forEach((round, rIdx) => {
-      const track = TRACK_BY_ID[round.trackId];
-      const slotsLeftAfter = 4 - rIdx;
-
-      const sortedCheapest = [...remaining].sort(
-        (a, b) => (CAR_BY_ID[a.carId]?.rq ?? 0) - (CAR_BY_ID[b.carId]?.rq ?? 0),
-      );
-      const minReserve = sortedCheapest
-        .slice(0, slotsLeftAfter)
-        .reduce((s, g) => s + (CAR_BY_ID[g.carId]?.rq ?? 0), 0);
-      const maxAffordable = effectiveRqLimit - rqRunning - minReserve;
-
-      const affordable = remaining.filter((g) => (CAR_BY_ID[g.carId]?.rq ?? 999) <= maxAffordable);
-      const pool = affordable.length > 0 ? affordable : sortedCheapest;
-
-      pool.sort((a, b) => {
-        const ca = CAR_BY_ID[a.carId];
-        const cb = CAR_BY_ID[b.carId];
-        const score = (c: CarSpec) => {
-          let s = c.rq;
-          if (track.surface === "Snow" || track.surface === "Ice" || track.surface === "Mud") {
-            if (c.tyreType === "Slick") s -= 150;
-            if (c.tyreType === "Off-Road") s += 45;
-            if (c.tyreType === "All-Surface") s += 30;
-            if (c.driveType === "4WD") s += 25;
-          } else if (track.surface === "Wet Asphalt") {
-            if (c.tyreType === "Standard") s += 20;
-            if (c.tyreType === "Slick") s -= 60;
-            if (c.driveType === "4WD") s += 14;
-          }
-          if (track.hasSpeedBumps && c.groundClearance === "Low") s -= 20;
-          if (track.category === "Drag") s += c.mra * 0.3;
-          if (track.category === "Twisty") s += c.handling * 0.4;
-          return s;
-        };
-        return score(cb) - score(ca);
-      });
-
-      const chosen = pool[0];
-      if (chosen) {
-        picked[rIdx] = chosen.instanceId;
-        rqRunning += CAR_BY_ID[chosen.carId]?.rq ?? 0;
-        const rmIdx = remaining.findIndex((r) => r.instanceId === chosen.instanceId);
-        if (rmIdx !== -1) remaining.splice(rmIdx, 1);
-      }
-    });
-
-    setAssignedIds(picked);
+    setAssignedIds(selectQuickTeam(profile.garage, scenario, effectiveRqLimit, filterCheck));
   };
 
   const handleTallyUpdate = useCallback((roundNumber: number, playerPts: number, aiPts: number) => {
@@ -694,7 +633,6 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
               const spec = CAR_BY_ID[item.carId];
               if (!spec) return null;
               const isSelected = assignedIds.includes(item.instanceId);
-              const failsRule = filterCheck ? !filterCheck(spec) : false;
               const currentSlotCar = assignedCars[activeSlot];
               const projectedRq =
                 usedRq -
@@ -704,12 +642,8 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
                 !isSelected &&
                 assignedIds[activeSlot] === null &&
                 usedRq + spec.rq > effectiveRqLimit;
-              const disabled =
-                failsRule || (!isSelected && exceedsRq && projectedRq > effectiveRqLimit);
-
-              let reason = "";
-              if (failsRule) reason = "Nesplňuje pravidlá výzvy";
-              else if (disabled) reason = `Prekročí limit ${effectiveRqLimit} RQ`;
+              const disabled = !isSelected && exceedsRq && projectedRq > effectiveRqLimit;
+              const reason = disabled ? `Prekročí limit ${effectiveRqLimit} RQ` : "";
 
               return (
                 <CarCard

@@ -46,3 +46,10 @@
 - [x] Počítať aktuálne závody, témy a dokončenia z platného obsahu.
 - [x] Odstrániť textové prekrytia fotiek pri príprave aj počas závodu.
 - [x] Zľahčiť etapy 11–15, overiť testami a v prehliadači.
+
+## Podmienky, offroad súperi a rýchly výber
+- [ ] Dokončiť admin výber áut: vzostupne podľa RQ a so základnými štatistikami.
+- [ ] Pridať uložené podmienky adminových závodov a filtrovanie garáže podľa nich.
+- [ ] V čisto offroadových etapách zaistiť aspoň jedného slabého, zlé nastaveného súpera bez tuningu.
+- [ ] Rýchly výber má optimalizovať celý tím, rozdeliť RQ a rešpektovať trate aj podmienky.
+- [ ] Doplniť pravidlové testy a overiť hlavné postupy v prehliadači.

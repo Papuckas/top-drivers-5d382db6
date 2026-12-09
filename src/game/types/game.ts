@@ -156,6 +156,18 @@ export interface CampaignStage {
   firstClearPackId?: string;
 }
 
+export interface RaceRequirements {
+  driveType?: DriveType;
+  tyreType?: TyreType;
+  groundClearance?: GroundClearance;
+  bodyType?: BodyType;
+  rarity?: RarityTier;
+  country?: CountryCode;
+  minYear?: number;
+  maxYear?: number;
+  maxWeightKg?: number;
+}
+
 export interface ChallengeSpec {
   id: string;
   title: string;

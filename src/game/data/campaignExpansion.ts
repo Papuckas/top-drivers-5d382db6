@@ -183,6 +183,20 @@ function normalizeStage(stage: CampaignStage): CampaignStage {
     return carId;
   });
 
+  // Pure off-road events always include one deliberately badly configured, stock opponent.
+  if (trackIds.every(trackId => {
+    const surface = TRACK_BY_ID[trackId]?.surface;
+    return surface !== 'Dry Asphalt' && surface !== 'Wet Asphalt';
+  })) {
+    const weakSlot = trackIds.findIndex(trackId => ['Mud', 'Snow', 'Ice'].includes(TRACK_BY_ID[trackId]?.surface));
+    const slot = weakSlot >= 0 ? weakSlot : 0;
+    const excluded = new Set(aiCarIds.filter((_, index) => index !== slot));
+    const weakCar = CAR_CATALOG
+      .filter(car => car.rq <= cap && car.tyreType === 'Slick' && car.groundClearance === 'Low' && !excluded.has(car.id))
+      .sort((a, b) => a.rq - b.rq || a.id.localeCompare(b.id))[0];
+    if (weakCar) aiCarIds[slot] = weakCar.id;
+  }
+
   return {
     ...stage,
     trackIds: [...trackIds],
@@ -221,9 +235,12 @@ export function expandAndBalanceCampaign(baseStages: CampaignStage[]): CampaignS
 }
 
 /** A campaign opponent receives one upgrade at a time, never the same level in all three branches. */
-export function getCampaignAiTuning(stageNumber: number, trackId: string): TuningLevels {
-  const total = stageNumber >= 11 ? 2 : Math.min(3, Math.floor((stageNumber - 1) / 3));
+export function getCampaignAiTuning(stageNumber: number, trackId: string, aiCarId?: string): TuningLevels {
   const track = TRACK_BY_ID[trackId];
+  if (aiCarId && track && track.surface !== 'Dry Asphalt' && track.surface !== 'Wet Asphalt' && CAR_BY_ID[aiCarId]?.tyreType === 'Slick') {
+    return { engineLvl: 0, weightLvl: 0, chassisLvl: 0 };
+  }
+  const total = stageNumber >= 11 ? 2 : Math.min(3, Math.floor((stageNumber - 1) / 3));
   const order: (keyof TuningLevels)[] =
     track?.category === 'Drag'
       ? ['engineLvl', 'weightLvl', 'chassisLvl']

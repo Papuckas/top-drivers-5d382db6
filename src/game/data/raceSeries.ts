@@ -4,6 +4,8 @@ import type { Json } from '@/integrations/supabase/types';
 import { CAR_BY_ID } from './cars';
 import { PACK_BY_ID } from './campaign';
 import { TRACK_BY_ID } from './tracks';
+import { validateRaceRequirements } from '../engine/raceRequirements';
+import type { RaceRequirements } from '../types/game';
 
 export interface ThematicRace {
   id: string;
@@ -14,6 +16,7 @@ export interface ThematicRace {
   bonusPackId?: string;
   trackIds: string[];
   aiCarIds: string[];
+  requirements?: RaceRequirements;
 }
 export interface RaceSeries { id: string; title: string; races: ThematicRace[] }
 export const raceSeriesKey = ['game-race-series'];
@@ -30,6 +33,7 @@ export function validateSeries(series: RaceSeries): void {
     if (race.aiCarIds.length !== 5 || race.aiCarIds.some(id => !CAR_BY_ID[id])) throw new Error('Vyber päť platných súperov.');
     if (race.aiCarIds.reduce((sum, id) => sum + (CAR_BY_ID[id]?.rq ?? 0), 0) > race.aiBudget) throw new Error('Súperi prekračujú RQ rozpočet.');
     if (race.bonusPackId && !PACK_BY_ID[race.bonusPackId]) throw new Error('Neplatný balíček.');
+    if (!validateRaceRequirements(race.requirements)) throw new Error('Skontroluj podmienky pre autá.');
   }
 }
 export function useRaceSeries() {

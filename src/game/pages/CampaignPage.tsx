@@ -6,6 +6,7 @@ import { useRaceSeries } from '../data/raceSeries';
 import { countRaceContent } from '../engine/raceCounts';
 import { ThematicSeriesList } from '../components/ThematicSeriesList';
 import { rqPerCar } from '../engine/raceBudget';
+import { matchesRaceRequirements, summarizeRaceRequirements } from '../engine/raceRequirements';
 import type { ThematicRace } from '../data/raceSeries';
 import { getCampaignStages, PACK_BY_ID, THEMATIC_CHALLENGES } from "../data/campaign";
 import { getCampaignAiTuning } from "../data/campaignExpansion";
@@ -49,7 +50,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
         roundNumber: idx + 1,
         trackId,
         aiCarId: stage.aiCarIds[idx],
-        aiTuning: getCampaignAiTuning(stage.stageNumber, trackId),
+        aiTuning: getCampaignAiTuning(stage.stageNumber, trackId, stage.aiCarIds[idx]),
       })),
     };
     setActiveScenario({ scenario });
@@ -85,6 +86,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
   };
 
   const startThematicRace = (race: ThematicRace, title: string) => {
+    const ruleSummary = summarizeRaceRequirements(race.requirements);
     setActiveScenario({ scenario: {
       id: `series_${race.id}_${Date.now()}`, mode: 'challenge', title: `${title} · ${race.title}`,
       subtitle: 'Tematická séria', sourceId: race.id, rqLimit: race.rqLimit,
@@ -92,7 +94,8 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
       bonusPackId: profile.completedChallengeIds.includes(race.id) ? undefined : race.bonusPackId,
       rounds: race.trackIds.map((trackId, index) => ({ roundNumber: index + 1, trackId,
         aiCarId: race.aiCarIds[index], aiTuning: { engineLvl: 0, weightLvl: 0, chassisLvl: 0 } })),
-    } });
+    }, filterCheck: race.requirements ? (car: CarSpec) => matchesRaceRequirements(car, race.requirements) : undefined,
+      filterLabel: ruleSummary || undefined });
   };
 
   if (activeScenario) {
