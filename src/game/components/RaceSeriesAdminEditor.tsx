@@ -39,7 +39,7 @@ export function RaceSeriesAdminEditor() {
     if (!race) return;
     const merged = { ...race.requirements, ...patch };
     const cleaned = Object.fromEntries(Object.entries(merged).filter(([, value]) =>
-      value !== undefined && value !== '' && !(typeof value === 'number' && !Number.isFinite(value)),
+      value !== undefined && !(typeof value === 'number' && !Number.isFinite(value)),
     )) as RaceRequirements;
     patchRace(index, { requirements: Object.keys(cleaned).length > 0 ? cleaned : undefined });
   };

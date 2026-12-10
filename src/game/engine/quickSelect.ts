@@ -60,6 +60,7 @@ function scoreCarForRound(item: PlayerCar, round: RaceRoundSetup): RankedCar | n
 }
 
 function cheapestReserve(sorted: PlayerCar[], excluded: Set<string>, count: number): number {
+  if (count <= 0) return 0;
   let total = 0;
   let found = 0;
   for (const item of sorted) {
@@ -78,7 +79,7 @@ function cheapestReserve(sorted: PlayerCar[], excluded: Set<string>, count: numb
 export function selectQuickTeam(
   garage: PlayerCar[],
   scenario: RaceScenario,
-  rqLimit: number,
+  rqLimit: number = scenario.rqLimit,
   filterCheck?: (car: CarSpec) => boolean,
 ): (string | null)[] {
   const eligible = garage.filter(item => {

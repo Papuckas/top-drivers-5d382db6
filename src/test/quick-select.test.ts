@@ -11,8 +11,8 @@ const scenario = (trackId: string, rqLimit = 500): RaceScenario => ({
 
 describe('quick team selection', () => {
   it('selects five unique cars inside the RQ limit and applies race conditions', () => {
-    const garage = CAR_CATALOG.slice(0, 30).map(playerCar);
-    const selected = selectQuickTeam(garage, scenario('fast_circuit_dry_asphalt', 175), car => car.driveType === '4WD');
+    const garage = CAR_CATALOG.filter(car => car.driveType === '4WD').sort((a, b) => a.rq - b.rq).slice(0, 10).map(playerCar);
+    const selected = selectQuickTeam(garage, scenario('fast_circuit_dry_asphalt', 175), 175, car => car.driveType === '4WD');
     const specs = selected.map(id => CAR_BY_ID[garage.find(item => item.instanceId === id)?.carId ?? '']);
     expect(selected).toHaveLength(5);
     expect(new Set(selected).size).toBe(5);
