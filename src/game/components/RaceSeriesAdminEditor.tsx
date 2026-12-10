@@ -13,8 +13,6 @@ import { useGame } from '../state/gameContext';
 import type { BodyType, CountryCode, DriveType, GroundClearance, RaceRequirements, RarityTier, TyreType } from '../types/game';
 
 const field = 'w-full rounded-sm border border-input bg-background text-foreground px-2 py-1.5 text-sm';
-const ADMIN_CARS = [...CAR_CATALOG].sort((a, b) => a.rq - b.rq || a.make.localeCompare(b.make) || a.model.localeCompare(b.model));
-const COUNTRIES = [...new Set(CAR_CATALOG.map(car => car.country))].sort();
 const BODY_TYPES = Object.keys(BODY_TYPE_LABELS_SK) as BodyType[];
 
 function carOptionLabel(car: (typeof CAR_CATALOG)[number]): string {
@@ -23,6 +21,8 @@ function carOptionLabel(car: (typeof CAR_CATALOG)[number]): string {
 
 export function RaceSeriesAdminEditor() {
   const { authUser } = useGame();
+  const adminCars = [...CAR_CATALOG].sort((a, b) => a.rq - b.rq || a.make.localeCompare(b.make) || a.model.localeCompare(b.model));
+  const countries = [...new Set(CAR_CATALOG.map(car => car.country))].sort();
   const queryClient = useQueryClient();
   const { data: series = [], isPending, error } = useRaceSeries();
   const [draft, setDraft] = useState<RaceSeries | null>(null);
@@ -102,7 +102,7 @@ export function RaceSeriesAdminEditor() {
               <label>Svetlá výška<select aria-label={`Podmienka svetlej výšky ${index + 1}`} className={field} value={requirements.groundClearance ?? ''} onChange={e => patchRequirements(index, { groundClearance: (e.target.value || undefined) as GroundClearance | undefined })}><option value="">Ľubovoľná</option><option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option></select></label>
               <label>Karoséria<select className={field} value={requirements.bodyType ?? ''} onChange={e => patchRequirements(index, { bodyType: (e.target.value || undefined) as BodyType | undefined })}><option value="">Ľubovoľná</option>{BODY_TYPES.map(value => <option key={value} value={value}>{BODY_TYPE_LABELS_SK[value]}</option>)}</select></label>
               <label>Rarita<select className={field} value={requirements.rarity ?? ''} onChange={e => patchRequirements(index, { rarity: (e.target.value || undefined) as RarityTier | undefined })}><option value="">Ľubovoľná</option>{RARITY_ORDER.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
-              <label>Krajina<select className={field} value={requirements.country ?? ''} onChange={e => patchRequirements(index, { country: (e.target.value || undefined) as CountryCode | undefined })}><option value="">Ľubovoľná</option>{COUNTRIES.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+              <label>Krajina<select className={field} value={requirements.country ?? ''} onChange={e => patchRequirements(index, { country: (e.target.value || undefined) as CountryCode | undefined })}><option value="">Ľubovoľná</option>{countries.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
               <label>Rok od<input type="number" min={1900} max={2200} className={field} value={requirements.minYear ?? ''} onChange={e => patchRequirements(index, { minYear: e.target.value ? Number(e.target.value) : undefined })} /></label>
               <label>Rok do<input type="number" min={1900} max={2200} className={field} value={requirements.maxYear ?? ''} onChange={e => patchRequirements(index, { maxYear: e.target.value ? Number(e.target.value) : undefined })} /></label>
               <label>Max. hmotnosť (kg)<input type="number" min={1} step={1} className={field} value={requirements.maxWeightKg ?? ''} onChange={e => patchRequirements(index, { maxWeightKg: e.target.value ? Number(e.target.value) : undefined })} /></label>
@@ -117,7 +117,7 @@ export function RaceSeriesAdminEditor() {
             {race.trackIds.map((trackId, slot) => <div key={slot} className="grid grid-cols-[20px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
               <span>{slot + 1}</span>
               <select aria-label={`Trať ${index + 1}-${slot + 1}`} className={field} value={trackId} onChange={e => patchRace(index, { trackIds: race.trackIds.map((id, i) => i === slot ? e.target.value : id) })}>{TRACK_CATALOG.map(track => <option key={track.id} value={track.id}>{track.name} · {SURFACE_LABELS_SK[track.surface]}</option>)}</select>
-              <select aria-label={`Súper ${index + 1}-${slot + 1}`} className={field} value={race.aiCarIds[slot]} onChange={e => patchRace(index, { aiCarIds: race.aiCarIds.map((id, i) => i === slot ? e.target.value : id) })}>{ADMIN_CARS.map(car => <option key={car.id} value={car.id}>{carOptionLabel(car)}</option>)}</select>
+              <select aria-label={`Súper ${index + 1}-${slot + 1}`} className={field} value={race.aiCarIds[slot]} onChange={e => patchRace(index, { aiCarIds: race.aiCarIds.map((id, i) => i === slot ? e.target.value : id) })}>{adminCars.map(car => <option key={car.id} value={car.id}>{carOptionLabel(car)}</option>)}</select>
             </div>)}
           </div>
         </article>;

@@ -126,7 +126,8 @@ export function selectQuickTeam(
 
     const unique = new Map<string, TeamState>();
     for (const state of nextStates) {
-      const key = state.picked.map(item => item.instanceId).join('|');
+      // Equivalent car sets have the same remaining options; retain their best assignment.
+      const key = state.picked.map(item => item.instanceId).sort().join('|');
       const previous = unique.get(key);
       if (!previous || state.score > previous.score) unique.set(key, state);
     }

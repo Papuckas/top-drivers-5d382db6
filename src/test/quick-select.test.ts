@@ -41,4 +41,16 @@ describe('quick team selection', () => {
     expect(specs.filter(car => car?.rq === 14)).toHaveLength(0);
     expect(specs.reduce((sum, car) => sum + (car?.rq ?? 0), 0)).toBe(120);
   });
+
+  it('returns empty slots when five eligible cars cannot fit instead of exceeding the limit', () => {
+    const garage = CAR_CATALOG.filter(car => car.rq >= 60).slice(0, 8).map(playerCar);
+    expect(selectQuickTeam(garage, scenario('fast_circuit_dry_asphalt', 120))).toEqual(Array(5).fill(null));
+  });
+
+  it('uses the supplied player limit even when the event permits a higher RQ', () => {
+    const garage = CAR_CATALOG.slice(0, 40).map(playerCar);
+    const selected = selectQuickTeam(garage, scenario('fast_circuit_dry_asphalt', 500), 175);
+    expect(selected.every(id => id !== null)).toBe(true);
+    expect(selected.reduce((total, id) => total + (CAR_BY_ID[garage.find(car => car.instanceId === id)?.carId ?? '']?.rq ?? 0), 0)).toBeLessThanOrEqual(175);
+  });
 });

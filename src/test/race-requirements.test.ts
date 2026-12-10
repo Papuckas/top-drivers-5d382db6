@@ -7,10 +7,11 @@ describe('thematic race requirements', () => {
   it('accepts only cars matching every configured condition', () => {
     const car = CAR_BY_ID['fiat_panda_4x4'];
     expect(car).toBeDefined();
-    const requirements = { driveType: '4WD', tyreType: 'Off-Road', groundClearance: 'High', minYear: 1980, maxYear: 1990 } as const;
+    const requirements = { driveType: '4WD', tyreType: 'All-Surface', groundClearance: 'High', minYear: 1990, maxYear: 1999 } as const;
     expect(matchesRaceRequirements(car, requirements)).toBe(true);
     expect(matchesRaceRequirements(car, { ...requirements, driveType: 'FWD' })).toBe(false);
     expect(matchesRaceRequirements(car, { ...requirements, maxYear: 1985 })).toBe(false);
+    expect(matchesRaceRequirements(car, { ...requirements, tyreType: 'Off-Road' })).toBe(false);
   });
 
   it('summarizes active conditions for the race and garage', () => {

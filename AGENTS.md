@@ -46,3 +46,4 @@ use the editor.
 - Terrain vertices must remain below the minimum road elevation throughout a road-width plus grid-diagonal envelope; this prevents terrain triangles intersecting sloped roads and hairpins.
 - Admin thematic series are shared RLS-protected race_series rows with stable race IDs; player completion uses those IDs and AI randomization reserves remaining slots within a total team budget.
 - Built-in and admin thematic races share ThematicRaceCard and allow independent entry; raceCounts derives menu totals and completion from current IDs so removed races and stale saves cannot inflate counts.
+- Race requirements use a shared pure matcher for admin configuration and player eligibility; quick selection searches complete, track-scored teams under the effective player RQ limit to avoid greedy filler picks.
