@@ -298,6 +298,40 @@ export interface AuthUser {
   isAdmin: boolean;
 }
 
+
+export type DailyMissionKind =
+  | 'play_matches'
+  | 'win_matches'
+  | 'win_rounds_drive'
+  | 'win_rounds_surface'
+  | 'upgrade_cars'
+  | 'open_packs';
+
+export interface DailyMissionProgress {
+  id: string;
+  title: string;
+  description: string;
+  kind: DailyMissionKind;
+  target: number;
+  progress: number;
+  filterParam?: string;
+  rewardCash: number;
+  rewardPackId?: string;
+  claimed: boolean;
+}
+
+export interface DailyMissionState {
+  dateKey: string;
+  missions: DailyMissionProgress[];
+}
+
+export interface DailyMissionClaimGrant {
+  cashEarned: number;
+  packId?: string;
+  packName?: string;
+  cars: CarSpec[];
+}
+
 export interface PlayerProfile {
   username: string;
   cash: number;
@@ -313,6 +347,7 @@ export interface PlayerProfile {
   parking: PlayerCar[];
   /** Opened advent doors, keyed by year. */
   adventClaims?: Record<string, number[]>;
+  dailyMissions?: DailyMissionState;
   customCars: CarSpec[];
   carOverrides?: Record<string, CarSpec>;
   activeRandomScenario: RaceScenario | null;
