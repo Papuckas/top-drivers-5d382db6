@@ -180,3 +180,68 @@
     overflow-y: auto;
   }
 }
+
+/* Pack Opening 3D Card Flip & Suspense */
+.pack-perspective {
+  perspective: 1200px;
+}
+
+.pack-card-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pack-card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.pack-card-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.pack-card-back {
+  transform: rotateY(0deg);
+}
+
+.pack-card-front {
+  transform: rotateY(180deg);
+}
+
+@keyframes packFloat {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-0.8deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(0.8deg);
+  }
+}
+
+.pack-float {
+  animation: packFloat 3.2s ease-in-out infinite;
+}
+
+@keyframes packTeaserShake {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  20% {
+    transform: translateX(-3px) rotate(-1.2deg);
+  }
+  40% {
+    transform: translateX(3px) rotate(1.2deg);
+  }
+  60% {
+    transform: translateX(-2px) rotate(-0.8deg);
+  }
+  80% {
+    transform: translateX(2px) rotate(0.8deg);
+  }
+}
+
+.pack-teaser-shake {
+  animation: packTeaserShake 280ms ease-in-out;
+}
