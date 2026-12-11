@@ -4,6 +4,7 @@ import { AuthGate } from "./components/AuthGate";
 import { AdminPage } from "./pages/AdminPage";
 import { AdventPage } from "./pages/AdventPage";
 import { isAdventSeason } from "./engine/advent";
+import { countClaimableDailyMissions } from "./engine/dailyMissions";
 import { CampaignPage } from "./pages/CampaignPage";
 import { GaragePage } from "./pages/GaragePage";
 import { MainMenuPage } from "./pages/MainMenuPage";
@@ -41,6 +42,7 @@ const AppShell: React.FC = () => {
 
   const lvlInfo = getLevelProgress(profile.xp ?? 0);
   const deckRqSample = computeDeckRqSample(profile.garage, profile.rqLevel);
+  const claimableDaily = countClaimableDailyMissions(profile.dailyMissions);
 
   useEffect(() => {
     if (
@@ -204,6 +206,15 @@ const AppShell: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3 font-mono text-[11px] shrink-0">
+            {claimableDaily > 0 && (
+              <a
+                href="/mainmenu.php"
+                onClick={(e) => handleNavClick(e, "/mainmenu.php")}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-amber-500/15 border border-amber-400/50 text-amber-300 hover:bg-amber-500/25 transition-colors"
+              >
+                ÚLOHY: {claimableDaily} pripravená
+              </a>
+            )}
             {authUser && (
               <span className="inline-flex items-center gap-1.5 text-slate-300">
                 <User className="w-3 h-3 text-amber-400" />
