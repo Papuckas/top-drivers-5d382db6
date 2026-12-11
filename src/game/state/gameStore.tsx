@@ -11,6 +11,12 @@ import {
   syncCustomCars,
 } from '../data/cars';
 import { PACK_BY_ID, rollPackCards, STARTER_GARAGE_CAR_IDS } from '../data/campaign';
+import { TRACK_BY_ID } from '../data/tracks';
+import {
+  applyActionToDailyMissions,
+  applyMatchToDailyMissions,
+  syncDailyMissions,
+} from '../engine/dailyMissions';
 import { computeMatchXp, getLevelProgress } from '../engine/progression';
 import { acceptParkedCar, sellParkedCar } from '../engine/parking';
 import {
@@ -43,6 +49,7 @@ import {
   AdventGrant,
   AuthUser,
   CarSpec,
+  DailyMissionClaimGrant,
   DifficultyLevel,
   MatchSimulationResult,
   PlayerCar,
@@ -76,6 +83,7 @@ export function createInitialProfile(username = 'Jazdec'): PlayerProfile {
       chassisLvl: 0,
       acquiredAt: Date.now(),
     })),
+    dailyMissions: syncDailyMissions(undefined),
     customCars: [],
     carOverrides: {},
     activeRandomScenario: null,
@@ -121,6 +129,7 @@ function normalizeLoadedProfile(
     level: lvlInfo.level,
     rqLevel: Math.max(175, lvlInfo.rqLimit),
     unopenedPacks: Array.isArray(raw.unopenedPacks) ? raw.unopenedPacks : [],
+    dailyMissions: syncDailyMissions(raw.dailyMissions),
     customCars: globalCustomCars,
     carOverrides: globalCarOverrides,
     settings: {
@@ -349,6 +358,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...prev,
         cash: prev.cash - cost,
         garage: nextGarage,
+        dailyMissions: applyActionToDailyMissions(prev.dailyMissions, 'upgrade_cars', 1),
       };
     });
     return success;
@@ -394,6 +404,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...prev,
       cash: prev.cash - pack.price,
       parking: [...newItems, ...prev.parking],
+      dailyMissions: applyActionToDailyMissions(prev.dailyMissions, 'open_packs', 1),
     }));
 
     return { ok: true, cars };
@@ -418,6 +429,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...prev,
         unopenedPacks: nextUnopened,
         parking: [...newItems, ...prev.parking],
+        dailyMissions: applyActionToDailyMissions(prev.dailyMissions, 'open_packs', 1),
       };
     });
     return cars;
@@ -444,6 +456,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...prev,
         unopenedPacks: nextUnopened,
         parking: [...newItems, ...prev.parking],
+        dailyMissions: applyActionToDailyMissions(prev.dailyMissions, 'open_packs', 1),
       };
     });
     return { packId, cars };
@@ -489,6 +502,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             : prev.randomRaceWins,
         activeRandomScenario:
           result.mode === 'random_race' ? null : prev.activeRandomScenario,
+        dailyMissions: applyMatchToDailyMissions(prev.dailyMissions, result, CAR_BY_ID, TRACK_BY_ID),
       };
     });
   };
@@ -635,6 +649,50 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const acceptParkingCar = (instanceId: string) => setProfile((prev) => acceptParkedCar(prev, instanceId));
   const sellParkingCar = (instanceId: string) => setProfile((prev) => sellParkedCar(prev, instanceId));
 
+  const claimDailyMission = (missionId: string): DailyMissionClaimGrant | null => {
+    const synced = syncDailyMissions(profile.dailyMissions);
+    const targetMission = synced.missions.find((m) => m.id === missionId);
+    if (!targetMission || targetMission.claimed || targetMission.progress < targetMission.target) {
+      return null;
+    }
+    const cars = targetMission.rewardPackId
+      ? rollPackCards(targetMission.rewardPackId, CAR_CATALOG)
+      : [];
+    const packName = targetMission.rewardPackId
+      ? PACK_BY_ID[targetMission.rewardPackId]?.name
+      : undefined;
+    const newItems: PlayerCar[] = cars.map((car) => ({
+      instanceId: makeInstanceId(car.id),
+      carId: car.id,
+      engineLvl: 0,
+      weightLvl: 0,
+      chassisLvl: 0,
+      acquiredAt: Date.now(),
+    }));
+    setProfile((prev) => {
+      const currentSynced = syncDailyMissions(prev.dailyMissions);
+      const nextMissions = currentSynced.missions.map((m) =>
+        m.id === missionId ? { ...m, claimed: true } : m
+      );
+      let nextDaily = { ...currentSynced, missions: nextMissions };
+      if (cars.length > 0) {
+        nextDaily = applyActionToDailyMissions(nextDaily, 'open_packs', 1);
+      }
+      return {
+        ...prev,
+        cash: prev.cash + targetMission.rewardCash,
+        parking: newItems.length > 0 ? [...newItems, ...prev.parking] : prev.parking,
+        dailyMissions: nextDaily,
+      };
+    });
+    return {
+      cashEarned: targetMission.rewardCash,
+      packId: targetMission.rewardPackId,
+      packName,
+      cars,
+    };
+  };
+
   const claimAdventDay = (day: number): AdventGrant | null => {
     const now = new Date();
     const year = now.getFullYear();
@@ -741,6 +799,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         grantCarToGarage,
         adventDays,
         claimAdventDay,
+        claimDailyMission,
         saveAdventDays,
         resetProgress,
         saveNow,

@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { AdventDays, AdventGrant, AuthUser, CarSpec, DifficultyLevel, MatchSimulationResult, PlayerProfile, PlayerSettings, RaceScenario } from '../types/game';
+import type { AdventDays, AdventGrant, AuthUser, CarSpec, DailyMissionClaimGrant, DifficultyLevel, MatchSimulationResult, PlayerProfile, PlayerSettings, RaceScenario } from '../types/game';
 
 interface GameContextValue {
   profile: PlayerProfile;
@@ -34,6 +34,7 @@ interface GameContextValue {
   grantCarToGarage: (carId: string) => void;
   adventDays: AdventDays;
   claimAdventDay: (day: number) => AdventGrant | null;
+  claimDailyMission: (missionId: string) => DailyMissionClaimGrant | null;
   saveAdventDays: (days: AdventDays | null) => Promise<{ ok: boolean; error?: string }>;
   resetProgress: () => Promise<void>;
   saveNow: () => Promise<void>;
