@@ -3,7 +3,6 @@ import { PackageOpen } from "lucide-react";
 import { PackOpeningModal } from "../components/PackOpeningModal";
 import { CARD_PACKS } from "../data/campaign";
 import { RARITY_COLORS, RARITY_ORDER } from "../data/cars";
-import { soundEngine } from "../engine/audio";
 import { useGame } from "../state/gameContext";
 import { CarSpec, RarityTier } from "../types/game";
 
@@ -38,7 +37,6 @@ export const ShopPage: React.FC = () => {
       setErrorMsg(res.error ?? "Nákup zlyhal.");
       return;
     }
-    soundEngine.playPackReveal(profile.settings.soundEnabled);
     setOpenedPack({ name: packName, cards: res.cars });
   };
 
