@@ -2,8 +2,10 @@ import { AdventAdminEditor } from '../components/AdventAdminEditor';
 import { RaceSeriesAdminEditor } from '../components/RaceSeriesAdminEditor';
 import { Button } from '@/components/ui/button';
 import React, { useMemo, useState } from 'react';
-import { Plus, Upload, Trash2, Search, Download, Check, Copy, Pencil, RotateCcw, Save, X, ShieldCheck, Lock } from 'lucide-react';
+import { Plus, Upload, Trash2, Download, Check, Copy, Pencil, RotateCcw, Save, X, ShieldCheck, Lock } from 'lucide-react';
 import { CarCard } from '../components/CarCard';
+import { CarFilterBar } from '../components/CarFilterBar';
+import { CarFilterState, DEFAULT_CAR_FILTERS, matchesCarFilters, sortCarSpecs } from '../engine/carFilters';
 import {
   BODY_TYPE_LABELS_SK,
   CAR_CATALOG,
@@ -84,9 +86,8 @@ export const AdminPage: React.FC = () => {
   const [imageUrl, setImageUrl] = useState('');
   const [alsoAddToGarage, setAlsoAddToGarage] = useState(true);
 
-  // Catalog search
-  const [catalogQuery, setCatalogQuery] = useState('');
-  const [catalogRarity, setCatalogRarity] = useState<string>('ALL');
+  // Catalog multi-filter
+  const [catalogFilters, setCatalogFilters] = useState<CarFilterState>(DEFAULT_CAR_FILTERS);
   const [grantedId, setGrantedId] = useState<string | null>(null);
 
   // Bulk import / SQL export
@@ -240,15 +241,10 @@ export const AdminPage: React.FC = () => {
   };
 
   const filteredCatalog = useMemo(() => {
-    const q = catalogQuery.trim().toLowerCase();
-    return CAR_CATALOG.filter((c) => {
-      if (catalogRarity !== 'ALL' && c.rarity !== catalogRarity) return false;
-      if (q && !`${c.make} ${c.model} ${c.tags.join(' ')} ${c.country}`.toLowerCase().includes(q)) {
-        return false;
-      }
-      return true;
-    }).sort((a, b) => b.rq - a.rq);
-  }, [catalogQuery, catalogRarity, profile.customCars, profile.carOverrides]);
+    return CAR_CATALOG.filter((c) => matchesCarFilters(c, catalogFilters)).sort((a, b) =>
+      sortCarSpecs(a, b, catalogFilters.sortBy)
+    );
+  }, [catalogFilters, profile.customCars, profile.carOverrides]);
 
   const rarityCounts = useMemo(() => {
     const map: Record<RarityTier, number> = {
@@ -881,30 +877,13 @@ export const AdminPage: React.FC = () => {
       {/* TAB 2: FULL CATALOG */}
       {tab === 'catalog' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[240px]">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={catalogQuery}
-                onChange={(e) => setCatalogQuery(e.target.value)}
-                placeholder={`Hľadať v katalógu (${CAR_CATALOG.length} vozidiel)...`}
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-700 bg-[#141922] text-sm text-white"
-              />
-            </div>
-            <select
-              value={catalogRarity}
-              onChange={(e) => setCatalogRarity(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-slate-700 bg-[#141922] text-xs text-white"
-            >
-              <option value="ALL">Všetky rarity ({CAR_CATALOG.length})</option>
-              {RARITY_ORDER.map((r) => (
-                <option key={r} value={r}>
-                  {r} ({rarityCounts[r]})
-                </option>
-              ))}
-            </select>
-          </div>
+          <CarFilterBar
+            filters={catalogFilters}
+            countries={COUNTRIES}
+            onChange={setCatalogFilters}
+            onReset={() => setCatalogFilters(DEFAULT_CAR_FILTERS)}
+            searchPlaceholder={`Hľadať v katalógu (${CAR_CATALOG.length} vozidiel)...`}
+          />
 
           <div className="rounded-xl border border-slate-800 bg-[#141922] overflow-hidden">
             <div className="overflow-x-auto max-h-[620px]">

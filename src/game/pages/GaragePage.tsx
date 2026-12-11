@@ -1,31 +1,24 @@
 import React, { useMemo, useState } from "react";
-import { Car, Library, PackageOpen, Search, SlidersHorizontal } from "lucide-react";
+import { Car, Library, PackageOpen } from "lucide-react";
 import { CarCard } from "../components/CarCard";
+import { CarFilterBar } from "../components/CarFilterBar";
+import {
+  CarFilterState,
+  DEFAULT_CAR_FILTERS,
+  matchesCarFilters,
+  sortCarSpecs,
+} from "../engine/carFilters";
 import { CarDetailModal } from "../components/CarDetailModal";
 import { PackOpeningModal } from "../components/PackOpeningModal";
 import {
-  BODY_TYPE_LABELS_SK,
   CAR_BY_ID,
   CAR_CATALOG,
   getCarSellValue,
-  RARITY_ORDER,
 } from "../data/cars";
 import { PACK_BY_ID } from "../data/campaign";
 import { useGame } from "../state/gameStore";
-import { BodyType, CarSpec, PlayerCar } from "../types/game";
+import { CarSpec, PlayerCar } from "../types/game";
 import { Button } from "@/components/ui/button";
-
-const BODY_FILTER_OPTIONS: BodyType[] = [
-  "Combi",
-  "SUV",
-  "Supercar",
-  "Sedan",
-  "Hatchback",
-  "Coupe",
-  "Rally",
-  "Pickup",
-  "Track",
-];
 
 const CATALOG_PAGE_SIZE = 60;
 
@@ -33,15 +26,7 @@ export const GaragePage: React.FC = () => {
   const { profile, openUnopenedPack, acceptParkingCar, sellParkingCar } = useGame();
   const [confirmParkingSale, setConfirmParkingSale] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"garage" | "catalog" | "parking">("garage");
-  const [query, setQuery] = useState("");
-  const [rarityFilter, setRarityFilter] = useState("ALL");
-  const [bodyFilter, setBodyFilter] = useState("ALL");
-  const [driveFilter, setDriveFilter] = useState("ALL");
-  const [tyreFilter, setTyreFilter] = useState("ALL");
-  const [clearanceFilter, setClearanceFilter] = useState("ALL");
-  const [countryFilter, setCountryFilter] = useState("ALL");
-  const [decadeFilter, setDecadeFilter] = useState("ALL");
-  const [sortBy, setSortBy] = useState<"rq" | "speed" | "accel" | "handling" | "weight">("rq");
+  const [filters, setFilters] = useState<CarFilterState>(DEFAULT_CAR_FILTERS);
   const [catalogLimit, setCatalogLimit] = useState(CATALOG_PAGE_SIZE);
   const [selectedCar, setSelectedCar] = useState<PlayerCar | null>(null);
   const [selectedCatalogCar, setSelectedCatalogCar] = useState<CarSpec | null>(null);
@@ -73,91 +58,29 @@ export const GaragePage: React.FC = () => {
     return Array.from(new Set(sourceSpecs.map((c) => c.country).filter(Boolean))).sort();
   }, [viewMode, profile.garage, profile.customCars, profile.carOverrides]);
 
-  const matchesSpecFilters = (spec: CarSpec, q: string): boolean => {
-    if (
-      q &&
-      !`${spec.make} ${spec.model} ${spec.tags.join(" ")} ${spec.country}`.toLowerCase().includes(q)
-    ) {
-      return false;
-    }
-    if (rarityFilter !== "ALL" && spec.rarity !== rarityFilter) return false;
-    if (bodyFilter !== "ALL" && spec.bodyType !== bodyFilter) return false;
-    if (driveFilter !== "ALL" && spec.driveType !== driveFilter) return false;
-    if (tyreFilter !== "ALL" && spec.tyreType !== tyreFilter) return false;
-    if (clearanceFilter !== "ALL" && spec.groundClearance !== clearanceFilter) return false;
-    if (countryFilter !== "ALL" && spec.country !== countryFilter) return false;
-    if (decadeFilter !== "ALL") {
-      const dec = Math.floor(spec.year / 10) * 10;
-      if (`${dec}` !== decadeFilter) return false;
-    }
-    return true;
-  };
-
-  const sortSpecs = (sa: CarSpec, sb: CarSpec): number => {
-    if (sortBy === "rq") return sb.rq - sa.rq;
-    if (sortBy === "speed") return sb.topSpeedMph - sa.topSpeedMph;
-    if (sortBy === "accel") return sa.accel0to60 - sb.accel0to60;
-    if (sortBy === "handling") return sb.handling - sa.handling;
-    return sa.weightLbs - sb.weightLbs;
-  };
-
   const filteredGarageCars = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return (viewMode === "parking" ? profile.parking : profile.garage)
       .filter((item) => {
         const spec = CAR_BY_ID[item.carId];
-        return spec ? matchesSpecFilters(spec, q) : false;
+        return spec ? matchesCarFilters(spec, filters) : false;
       })
       .sort((a, b) => {
         const sa = CAR_BY_ID[a.carId];
         const sb = CAR_BY_ID[b.carId];
         if (!sa || !sb) return 0;
-        return sortSpecs(sa, sb);
+        return sortCarSpecs(sa, sb, filters.sortBy);
       });
-  }, [
-    profile.garage,
-    profile.parking,
-    viewMode,
-    profile.carOverrides,
-    query,
-    rarityFilter,
-    bodyFilter,
-    driveFilter,
-    tyreFilter,
-    clearanceFilter,
-    countryFilter,
-    decadeFilter,
-    sortBy,
-  ]);
+  }, [profile.garage, profile.parking, viewMode, profile.carOverrides, filters]);
 
   const filteredCatalogCars = useMemo(() => {
     if (viewMode !== "catalog") return [];
-    const q = query.trim().toLowerCase();
-    return CAR_CATALOG.filter((spec) => matchesSpecFilters(spec, q)).sort(sortSpecs);
-  }, [
-    viewMode,
-    profile.customCars,
-    profile.carOverrides,
-    query,
-    rarityFilter,
-    bodyFilter,
-    driveFilter,
-    tyreFilter,
-    clearanceFilter,
-    countryFilter,
-    decadeFilter,
-    sortBy,
-  ]);
+    return CAR_CATALOG.filter((spec) => matchesCarFilters(spec, filters)).sort((a, b) =>
+      sortCarSpecs(a, b, filters.sortBy)
+    );
+  }, [viewMode, profile.customCars, profile.carOverrides, filters]);
 
   const resetFilters = () => {
-    setQuery("");
-    setRarityFilter("ALL");
-    setBodyFilter("ALL");
-    setDriveFilter("ALL");
-    setTyreFilter("ALL");
-    setClearanceFilter("ALL");
-    setCountryFilter("ALL");
-    setDecadeFilter("ALL");
+    setFilters(DEFAULT_CAR_FILTERS);
     setCatalogLimit(CATALOG_PAGE_SIZE);
   };
 
@@ -264,165 +187,15 @@ export const GaragePage: React.FC = () => {
       )}
 
       {/* Filter & Sort Toolbar */}
-      <div className="rounded-lg border border-white/10 bg-[#0E131B] p-3.5 space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative flex-1 min-w-[220px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setCatalogLimit(CATALOG_PAGE_SIZE);
-              }}
-              placeholder="Hľadať značku, model, krajinu alebo tag (napr. 90s JDM)..."
-              className="w-full pl-9 pr-3 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-slate-400" />
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              aria-label="Triediť vozidlá"
-              className="px-3 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
-            >
-              <option value="rq">Triediť: RQ (najvyššie)</option>
-              <option value="speed">Triediť: Max rýchlosť (km/h)</option>
-              <option value="accel">Triediť: Zrýchlenie 0–100</option>
-              <option value="handling">Triediť: Handling</option>
-              <option value="weight">Triediť: Najľahšie (kg)</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-          <select
-            value={rarityFilter}
-            onChange={(e) => {
-              setRarityFilter(e.target.value);
-              setCatalogLimit(CATALOG_PAGE_SIZE);
-            }}
-            aria-label="Rarita"
-            className="px-2.5 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
-          >
-            <option value="ALL">Rarita: Všetky</option>
-            {RARITY_ORDER.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={bodyFilter}
-            onChange={(e) => {
-              setBodyFilter(e.target.value);
-              setCatalogLimit(CATALOG_PAGE_SIZE);
-            }}
-            aria-label="Karoséria"
-            className="px-2.5 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
-          >
-            <option value="ALL">Karoséria: Všetky</option>
-            {BODY_FILTER_OPTIONS.map((b) => (
-              <option key={b} value={b}>
-                {BODY_TYPE_LABELS_SK[b]}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={driveFilter}
-            onChange={(e) => {
-              setDriveFilter(e.target.value);
-              setCatalogLimit(CATALOG_PAGE_SIZE);
-            }}
-            aria-label="Pohon"
-            className="px-2.5 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
-          >
-            <option value="ALL">Pohon: Všetky</option>
-            <option value="FWD">FWD (Predný)</option>
-            <option value="RWD">RWD (Zadný)</option>
-            <option value="4WD">4WD / AWD</option>
-          </select>
-
-          <select
-            value={tyreFilter}
-            onChange={(e) => {
-              setTyreFilter(e.target.value);
-              setCatalogLimit(CATALOG_PAGE_SIZE);
-            }}
-            aria-label="Pneumatiky"
-            className="px-2.5 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
-          >
-            <option value="ALL">Pneu: Všetky</option>
-            <option value="Slick">Slick</option>
-            <option value="Performance">Performance</option>
-            <option value="Standard">Standard</option>
-            <option value="All-Surface">All-Surface</option>
-            <option value="Off-Road">Off-Road</option>
-          </select>
-
-          <select
-            value={clearanceFilter}
-            onChange={(e) => {
-              setClearanceFilter(e.target.value);
-              setCatalogLimit(CATALOG_PAGE_SIZE);
-            }}
-            aria-label="Svetlá výška"
-            className="px-2.5 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
-          >
-            <option value="ALL">Výška: Všetky</option>
-            <option value="Low">Low (Nízka)</option>
-            <option value="Medium">Medium (Stredná)</option>
-            <option value="High">High (Vysoká)</option>
-          </select>
-
-          <select
-            value={countryFilter}
-            onChange={(e) => {
-              setCountryFilter(e.target.value);
-              setCatalogLimit(CATALOG_PAGE_SIZE);
-            }}
-            aria-label="Krajina"
-            className="px-2.5 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
-          >
-            <option value="ALL">Krajina: Všetky</option>
-            {countries.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={decadeFilter}
-            onChange={(e) => {
-              setDecadeFilter(e.target.value);
-              setCatalogLimit(CATALOG_PAGE_SIZE);
-            }}
-            aria-label="Dekáda"
-            className="px-2.5 py-2 rounded-sm border border-white/15 bg-[#080A0F] text-xs text-slate-200"
-          >
-            <option value="ALL">Dekáda: Všetky</option>
-            <option value="1960">1960s</option>
-            <option value="1970">1970s</option>
-            <option value="1980">1980s</option>
-            <option value="1990">1990s</option>
-            <option value="2000">2000s</option>
-            <option value="2010">2010s</option>
-            <option value="2020">2020s</option>
-          </select>
-
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="px-3 py-2 rounded-sm border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
-          >
-            Resetovať filtre
-          </button>
-        </div>
-      </div>
+      <CarFilterBar
+        filters={filters}
+        countries={countries}
+        onChange={(next) => {
+          setFilters(next);
+          setCatalogLimit(CATALOG_PAGE_SIZE);
+        }}
+        onReset={resetFilters}
+      />
 
       {/* Cards Grid */}
       {activeCount === 0 ? (
