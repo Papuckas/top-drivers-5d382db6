@@ -8,6 +8,7 @@ import { TRACK_CATALOG, SURFACE_LABELS_SK } from '../data/tracks';
 import { deleteRaceSeries, raceSeriesKey, saveRaceSeries, useRaceSeries } from '../data/raceSeries';
 import type { RaceSeries, ThematicRace } from '../data/raceSeries';
 import { randomizeAiTeam, rqPerCar } from '../engine/raceBudget';
+import { randomizeTracksForRequirements } from '../engine/trackRandomizer';
 import { hasRaceRequirements, matchesRaceRequirements, summarizeRaceRequirements } from '../engine/raceRequirements';
 import { useGame } from '../state/gameContext';
 import type { BodyType, CountryCode, DriveType, GroundClearance, RaceRequirements, RarityTier, TyreType } from '../types/game';
@@ -86,8 +87,60 @@ export function RaceSeriesAdminEditor() {
             <label>Odmena $<input type="number" min={0} step={1} className={field} value={race.cashReward} onChange={e => patchRace(index, { cashReward: Number(e.target.value) })} /></label>
             <label>Balíček za prvú výhru<select className={field} value={race.bonusPackId ?? ''} onChange={e => patchRace(index, { bonusPackId: e.target.value || undefined })}><option value="">Žiadny</option>{Object.values(PACK_BY_ID).map(pack => <option key={pack.id} value={pack.id}>{pack.name}</option>)}</select></label>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="secondary" onClick={() => { try { patchRace(index, { aiCarIds: randomizeAiTeam(CAR_CATALOG, race.aiBudget) }); setMessage(''); } catch (err) { setMessage(err instanceof Error ? err.message : 'Výber zlyhal.'); } }}><Shuffle />Randomizovať AI</Button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button variant="secondary" onClick={() => {
+              try {
+                const eligibleCars = hasRaceRequirements(race.requirements)
+                  ? CAR_CATALOG.filter(car => matchesRaceRequirements(car, race.requirements))
+                  : CAR_CATALOG;
+                const pool = eligibleCars.length >= 5 ? eligibleCars : CAR_CATALOG;
+                let aiCarIds: string[];
+                let note = '';
+                try {
+                  aiCarIds = randomizeAiTeam(pool, race.aiBudget);
+                  if (hasRaceRequirements(race.requirements) && eligibleCars.length >= 5) {
+                    note = 'Súperi vybraní podľa stanovených podmienok.';
+                  }
+                } catch {
+                  aiCarIds = randomizeAiTeam(CAR_CATALOG, race.aiBudget);
+                  note = 'Podmienkam nevyhovuje 5 áut v rozpočte AI; doplnené z celého katalógu.';
+                }
+                patchRace(index, { aiCarIds });
+                setMessage(note);
+              } catch (err) {
+                setMessage(err instanceof Error ? err.message : 'Výber zlyhal.');
+              }
+            }}><Shuffle />Randomizovať AI</Button>
+            <Button variant="secondary" onClick={() => {
+              try {
+                const res = randomizeTracksForRequirements(TRACK_CATALOG, race.requirements);
+                patchRace(index, { trackIds: res.trackIds });
+                setMessage(res.summary);
+              } catch (err) {
+                setMessage(err instanceof Error ? err.message : 'Randomizácia tratí zlyhala.');
+              }
+            }}><Shuffle />Randomizovať trate</Button>
+            <Button variant="outline" onClick={() => {
+              try {
+                const trackRes = randomizeTracksForRequirements(TRACK_CATALOG, race.requirements);
+                const eligibleCars = hasRaceRequirements(race.requirements)
+                  ? CAR_CATALOG.filter(car => matchesRaceRequirements(car, race.requirements))
+                  : CAR_CATALOG;
+                const pool = eligibleCars.length >= 5 ? eligibleCars : CAR_CATALOG;
+                let aiCarIds: string[];
+                let aiNote = '';
+                try {
+                  aiCarIds = randomizeAiTeam(pool, race.aiBudget);
+                } catch {
+                  aiCarIds = randomizeAiTeam(CAR_CATALOG, race.aiBudget);
+                  aiNote = ' (AI doplnené mimo podmienok kvôli rozpočtu)';
+                }
+                patchRace(index, { trackIds: trackRes.trackIds, aiCarIds });
+                setMessage(`${trackRes.summary}${aiNote}`);
+              } catch (err) {
+                setMessage(err instanceof Error ? err.message : 'Randomizácia závodu zlyhala.');
+              }
+            }}><Shuffle />Randomizovať celý závod</Button>
             <Button variant={conditionRaceId === race.id ? 'default' : 'outline'} onClick={() => setConditionRaceId(current => current === race.id ? null : race.id)}><SlidersHorizontal />Podmienky{hasRaceRequirements(race.requirements) ? ' •' : ''}</Button>
             <span className="font-mono text-sm">AI: {race.aiCarIds.reduce((sum, id) => sum + (CAR_BY_ID[id]?.rq ?? 0), 0)} / {race.aiBudget} RQ</span>
           </div>
