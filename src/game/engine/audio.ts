@@ -1,4 +1,4 @@
-import { BodyType, SurfaceType } from '../types/game';
+import { BodyType, RarityTier, SurfaceType } from '../types/game';
 
 interface RaceVoiceNodes {
   master: GainNode;
@@ -100,6 +100,63 @@ class SoundEngine {
     this.playTone(392, 90, 'sine', 0.04);
     setTimeout(() => this.playTone(587.33, 120, 'sine', 0.05), 80);
     setTimeout(() => this.playTone(880, 180, 'triangle', 0.05), 170);
+  }
+
+  playPackOpen(enabled: boolean) {
+    if (!enabled) return;
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    try {
+      // Crisp foil tear sound + punchy low thump
+      const now = ctx.currentTime;
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.getNoiseBuffer(ctx);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1600, now);
+      filter.frequency.exponentialRampToValueAtTime(4200, now + 0.16);
+      filter.Q.setValueAtTime(1.8, now);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(now);
+      noise.stop(now + 0.19);
+    } catch {
+      // Ignore Web Audio errors
+    }
+    this.playTone(130, 140, 'triangle', 0.06);
+    setTimeout(() => this.playTone(261.63, 120, 'sine', 0.04), 90);
+  }
+
+  playCardFlip(enabled: boolean, rarity: RarityTier) {
+    if (!enabled) return;
+    // Soft mechanical card snap
+    this.playTone(210, 45, 'triangle', 0.03);
+    if (rarity === 'Legendary') {
+      setTimeout(() => this.playTone(523.25, 130, 'triangle', 0.05), 60);
+      setTimeout(() => this.playTone(659.25, 130, 'triangle', 0.05), 145);
+      setTimeout(() => this.playTone(783.99, 160, 'triangle', 0.06), 230);
+      setTimeout(() => this.playTone(1046.5, 340, 'sine', 0.065), 320);
+    } else if (rarity === 'Epic') {
+      setTimeout(() => this.playTone(493.88, 120, 'triangle', 0.05), 60);
+      setTimeout(() => this.playTone(659.25, 140, 'triangle', 0.055), 140);
+      setTimeout(() => this.playTone(987.77, 260, 'sine', 0.055), 225);
+    } else if (rarity === 'Ultra Rare') {
+      setTimeout(() => this.playTone(440, 110, 'triangle', 0.045), 60);
+      setTimeout(() => this.playTone(587.33, 120, 'sine', 0.05), 140);
+      setTimeout(() => this.playTone(880, 220, 'sine', 0.05), 220);
+    } else if (rarity === 'Super Rare') {
+      setTimeout(() => this.playTone(440, 100, 'sine', 0.045), 55);
+      setTimeout(() => this.playTone(659.25, 180, 'triangle', 0.045), 130);
+    } else if (rarity === 'Rare') {
+      setTimeout(() => this.playTone(392, 95, 'sine', 0.04), 55);
+      setTimeout(() => this.playTone(587.33, 150, 'sine', 0.045), 125);
+    } else {
+      setTimeout(() => this.playTone(349.23, 110, 'sine', 0.035), 50);
+    }
   }
 
   startRaceAudio(enabled: boolean, bodyType: BodyType, isEv: boolean) {
