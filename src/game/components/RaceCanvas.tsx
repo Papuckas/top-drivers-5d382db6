@@ -20,7 +20,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { formatAccel0to100, formatSpeed, RARITY_COLORS } from "../data/cars";
-import { SURFACE_LABELS_SK } from "../data/tracks";
+import { getSpeedBumpFractions, SURFACE_LABELS_SK } from "../data/tracks";
 import { soundEngine } from "../engine/audio";
 import { CarRig3D, createCarModel3D } from "../engine/race3d/carModels";
 import {
@@ -367,7 +367,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     const scene = new THREE.Scene();
     const initW = Math.max(container.clientWidth, 320);
     const initH = Math.max(container.clientHeight, 240);
-    const camera = new THREE.PerspectiveCamera(47, initW / initH, 0.4, 520);
+    const camera = new THREE.PerspectiveCamera(47, initW / initH, 0.4, 950);
     renderer.setSize(initW, initH, false);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -583,8 +583,8 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           _slalomStateP.handbrake = false;
           _slalomStateA.curv = 0;
           _slalomStateA.handbrake = false;
-          track3D.sampleAtProgress(playerProg, 2.2, _pPos, _pQuat, _pFwd);
-          track3D.sampleAtProgress(aiProg, -2.2, _aPos, _aQuat, _aFwd);
+          track3D.sampleAtProgress(playerProg, track3D.playerLaneOffset, _pPos, _pQuat, _pFwd);
+          track3D.sampleAtProgress(aiProg, track3D.aiLaneOffset, _aPos, _aQuat, _aFwd);
         }
 
         const pCurv3d = isSlalom ? _slalomStateP.curv : track3D.getCurvatureAtProgress(playerProg);
@@ -647,11 +647,21 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           state.isPlaying && !aReachedFinish && state.aLongG > 0.52 && state.aSpeedMs > 6,
         );
 
-        // Suspension pitch (squat/dive) & cornering body roll
+        // Suspension pitch (squat/dive + retarder bump kick) & cornering body roll
+        let pBumpPitch = 0;
+        let aBumpPitch = 0;
+        if (state.round.track.hasSpeedBumps && state.round.track.archetype === "City Streets") {
+          const bFracs = getSpeedBumpFractions(state.round.track);
+          for (let i = 0; i < bFracs.length; i++) {
+            if (Math.abs(playerProg - bFracs[i]) < 0.008 && state.pSpeedMs > 0.8)
+              pBumpPitch = -0.065;
+            if (Math.abs(aiProg - bFracs[i]) < 0.008 && state.aSpeedMs > 0.8) aBumpPitch = -0.065;
+          }
+        }
         playerCar.chassisGroup.rotation.x = THREE.MathUtils.damp(
           playerCar.chassisGroup.rotation.x,
-          THREE.MathUtils.clamp(-state.pLongG * 0.048, -0.07, 0.07),
-          9,
+          THREE.MathUtils.clamp(-state.pLongG * 0.048 + pBumpPitch, -0.09, 0.09),
+          11,
           dt,
         );
         playerCar.chassisGroup.rotation.z = THREE.MathUtils.damp(
@@ -662,8 +672,8 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
         );
         aiCar.chassisGroup.rotation.x = THREE.MathUtils.damp(
           aiCar.chassisGroup.rotation.x,
-          THREE.MathUtils.clamp(-state.aLongG * 0.048, -0.07, 0.07),
-          9,
+          THREE.MathUtils.clamp(-state.aLongG * 0.048 + aBumpPitch, -0.09, 0.09),
+          11,
           dt,
         );
         aiCar.chassisGroup.rotation.z = THREE.MathUtils.damp(
@@ -837,18 +847,28 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           _sideVec.crossVectors(_worldUp, _pFwd).normalize();
           _desiredCamPos
             .copy(_pPos)
-            .addScaledVector(_pFwd, -14.2 * zoom)
-            .addScaledVector(_sideVec, -1.5)
-            .addScaledVector(_worldUp, 6.2 * zoom);
+            .addScaledVector(_pFwd, (track3D.isIndoor ? -13.0 : -14.2) * zoom)
+            .addScaledVector(_sideVec, track3D.isHighway ? -3.4 : -1.5)
+            .addScaledVector(_worldUp, (track3D.isIndoor ? 9.2 : 6.2) * zoom);
           _desiredLookAt.copy(_pPos).addScaledVector(_pFwd, 9.0).addScaledVector(_worldUp, 1.25);
         } else if (state.cameraMode === "tv") {
           _sideVec.crossVectors(_worldUp, _pFwd).normalize();
-          _desiredCamPos
-            .copy(_pPos)
-            .addScaledVector(_sideVec, 24 * Math.min(zoom, 1.5))
-            .addScaledVector(_pFwd, 10 * Math.min(zoom, 1.5))
-            .addScaledVector(_worldUp, 14 * zoom);
-          _desiredLookAt.copy(_pPos).addScaledVector(_pFwd, 4.5).addScaledVector(_worldUp, 1.1);
+          if (track3D.isIndoor) {
+            // Overhead ceiling-truss indoor view looking down onto sharp hairpins
+            _desiredCamPos
+              .copy(_pPos)
+              .addScaledVector(_worldUp, 25 * zoom)
+              .addScaledVector(_pFwd, -10.5 * zoom)
+              .addScaledVector(_sideVec, 6.5 * zoom);
+            _desiredLookAt.copy(_pPos).addScaledVector(_pFwd, 4.5).addScaledVector(_worldUp, 0.8);
+          } else {
+            _desiredCamPos
+              .copy(_pPos)
+              .addScaledVector(_sideVec, 24 * Math.min(zoom, 1.5))
+              .addScaledVector(_pFwd, 10 * Math.min(zoom, 1.5))
+              .addScaledVector(_worldUp, 14 * zoom);
+            _desiredLookAt.copy(_pPos).addScaledVector(_pFwd, 4.5).addScaledVector(_worldUp, 1.1);
+          }
         } else if (state.cameraMode === "top") {
           _desiredCamPos
             .copy(_pPos)
@@ -1364,7 +1384,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
         </div>
       </div>
 
-     {/* UNIFIED BOTTOM MOTORSPORT BROADCAST DOCK (Garage Spec Cards + Live Telemetry) */}
+      {/* UNIFIED BOTTOM MOTORSPORT BROADCAST DOCK (Garage Spec Cards + Live Telemetry) */}
       {!hudHidden && (
         <div className="race-bottom-dock-wrap absolute bottom-1.5 left-1.5 right-1.5 sm:bottom-3 sm:left-3 sm:right-3 z-20 pointer-events-none flex justify-center">
           <div className="race-bottom-dock w-full max-w-[1360px] pointer-events-auto border border-white/12 bg-[#080B11]/92 shadow-2xl grid grid-cols-1 sm:grid-cols-12 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
@@ -1485,11 +1505,11 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
 
                       <div className="flex items-baseline justify-between gap-2 mt-0.5">
                         <div className="font-display text-xs sm:text-sm lg:text-base font-bold text-white truncate leading-tight">
-                          <span className="text-slate-400 font-normal mr-1">
-                            {side.car.make}
-                          </span>
+                          <span className="text-slate-400 font-normal mr-1">{side.car.make}</span>
                           {side.car.model}
-                          <span className="text-muted-foreground font-normal ml-1">{side.car.year}</span>
+                          <span className="text-muted-foreground font-normal ml-1">
+                            {side.car.year}
+                          </span>
                         </div>
 
                         <div className="race-hud-secondary hidden lg:flex items-center gap-1.5 shrink-0 tabular-nums">
