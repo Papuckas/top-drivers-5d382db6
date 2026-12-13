@@ -46,10 +46,14 @@ describe("track physics & curve speed calibration", () => {
     expect(betweenBumps.playerSpeedMs * 3.6).toBeGreaterThan(80);
   });
 
-  it("makes Twisty Road ~90% technical cornering focused on handling", () => {
+  it("makes Karting Circuit ~90% technical indoor cornering focused on handling while keeping Twisty Road outdoor balance", () => {
+    const karting = TRACK_BY_ID["karting_circuit_dry_asphalt"]!;
+    expect(karting.weightHandling).toBeGreaterThanOrEqual(0.88);
+    expect(karting.weightSpeed).toBeLessThanOrEqual(0.12);
+    expect(karting.sectors.some((s) => s.kind === "straight")).toBe(false);
+
     const twisty = TRACK_BY_ID["twisty_road_dry_asphalt"]!;
-    expect(twisty.weightHandling).toBeGreaterThanOrEqual(0.88);
-    expect(twisty.weightSpeed).toBeLessThanOrEqual(0.12);
-    expect(twisty.sectors.some((s) => s.kind === "straight")).toBe(false);
+    expect(twisty.weightHandling).toBe(0.66);
+    expect(twisty.weightSpeed).toBe(0.34);
   });
 });
