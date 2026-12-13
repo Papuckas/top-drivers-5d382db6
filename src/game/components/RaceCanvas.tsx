@@ -291,23 +291,28 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     aiCar: CarRig3D | null;
   } | null>(null);
 
+  const prevWasTokyoRef = useRef(false);
+
   const applySceneTimeOfDay = (mode: TimeOfDay, surface = liveRef.current.round.track.surface) => {
     const objs = sceneObjectsRef.current;
     if (!objs) return;
     const { renderer, scene, sunLight, hemiLight, track3D, playerCar, aiCar } = objs;
     const preset = getTimeOfDayLighting(mode, surface);
+    const isNeonNight = Boolean(track3D?.isNeonTokyo && mode === "night");
+    const fogNear = track3D?.isHighway ? 175 : isNeonNight ? 120 : 130;
+    const fogFar = track3D?.isHighway ? 520 : isNeonNight ? 345 : 360;
 
-    scene.background = new THREE.Color(preset.skyHex);
-    scene.fog = new THREE.Fog(preset.fogHex, 130, 360);
-    scene.environmentIntensity = preset.envIntensity;
-    renderer.toneMappingExposure = preset.exposure;
+    scene.background = new THREE.Color(isNeonNight ? 0x050816 : preset.skyHex);
+    scene.fog = new THREE.Fog(isNeonNight ? 0x0a0d24 : preset.fogHex, fogNear, fogFar);
+    scene.environmentIntensity = isNeonNight ? 0.72 : preset.envIntensity;
+    renderer.toneMappingExposure = isNeonNight ? 1.15 : preset.exposure;
 
-    hemiLight.color.setHex(preset.hemiSkyHex);
-    hemiLight.groundColor.setHex(preset.hemiGroundHex);
-    hemiLight.intensity = preset.hemiIntensity;
+    hemiLight.color.setHex(isNeonNight ? 0x38bdf8 : preset.hemiSkyHex);
+    hemiLight.groundColor.setHex(isNeonNight ? 0x4c1d95 : preset.hemiGroundHex);
+    hemiLight.intensity = isNeonNight ? 0.92 : preset.hemiIntensity;
 
-    sunLight.color.setHex(preset.sunHex);
-    sunLight.intensity = preset.sunIntensity;
+    sunLight.color.setHex(isNeonNight ? 0x93c5fd : preset.sunHex);
+    sunLight.intensity = isNeonNight ? 1.25 : preset.sunIntensity;
     const center = track3D ? track3D.overviewCenter : _worldUp;
     sunLight.position.set(
       center.x + (mode === "sunset" ? -88 : 65),
@@ -367,7 +372,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     const scene = new THREE.Scene();
     const initW = Math.max(container.clientWidth, 320);
     const initH = Math.max(container.clientHeight, 240);
-    const camera = new THREE.PerspectiveCamera(47, initW / initH, 0.4, 950);
+    const camera = new THREE.PerspectiveCamera(47, initW / initH, 0.4, 1550);
     renderer.setSize(initW, initH, false);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -509,7 +514,9 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
       const state = liveRef.current;
       state.elapsedTime += dt;
 
-      const durationSec = 11.5 / (state.settings.animSpeed * state.speedMult);
+      const baseDurationSec =
+        11.0 + Math.min(18.0, Math.max(0, (state.round.track.distanceMeters - 500) / 195));
+      const durationSec = baseDurationSec / (state.settings.animSpeed * state.speedMult);
 
       if (state.isPlaying && state.tNorm < 1) {
         state.tNorm = Math.min(1, state.tNorm + dt / durationSec);
@@ -847,20 +854,47 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           _sideVec.crossVectors(_worldUp, _pFwd).normalize();
           _desiredCamPos
             .copy(_pPos)
-            .addScaledVector(_pFwd, (track3D.isIndoor ? -13.0 : -14.2) * zoom)
-            .addScaledVector(_sideVec, track3D.isHighway ? -3.4 : -1.5)
-            .addScaledVector(_worldUp, (track3D.isIndoor ? 9.2 : 6.2) * zoom);
-          _desiredLookAt.copy(_pPos).addScaledVector(_pFwd, 9.0).addScaledVector(_worldUp, 1.25);
+            .addScaledVector(
+              _pFwd,
+              (track3D.isIndoor ? -22.0 : track3D.isMotocross ? -16.4 : -14.2) * zoom,
+            )
+            .addScaledVector(_sideVec, track3D.isHighway ? -3.4 : track3D.isIndoor ? 2.4 : -1.5)
+            .addScaledVector(
+              _worldUp,
+              (track3D.isIndoor ? 15.5 : track3D.isMotocross ? 8.6 : 6.2) * zoom,
+            );
+          if (track3D.isMotocross) {
+            _desiredCamPos.y = Math.max(_desiredCamPos.y, _pPos.y + 6.5);
+          }
+          _desiredLookAt
+            .copy(_pPos)
+            .addScaledVector(_pFwd, track3D.isIndoor ? 8.0 : 9.0)
+            .addScaledVector(_worldUp, track3D.isMotocross ? 1.0 : 1.25);
         } else if (state.cameraMode === "tv") {
           _sideVec.crossVectors(_worldUp, _pFwd).normalize();
           if (track3D.isIndoor) {
-            // Overhead ceiling-truss indoor view looking down onto sharp hairpins
+            // Wide ceiling-truss indoor view framing hairpins, bleachers & pit paddock
             _desiredCamPos
               .copy(_pPos)
-              .addScaledVector(_worldUp, 25 * zoom)
-              .addScaledVector(_pFwd, -10.5 * zoom)
-              .addScaledVector(_sideVec, 6.5 * zoom);
-            _desiredLookAt.copy(_pPos).addScaledVector(_pFwd, 4.5).addScaledVector(_worldUp, 0.8);
+              .addScaledVector(_worldUp, 42 * zoom)
+              .addScaledVector(_pFwd, -23 * zoom)
+              .addScaledVector(_sideVec, 15 * zoom);
+            _desiredLookAt.copy(_pPos).addScaledVector(_pFwd, 5.0).addScaledVector(_worldUp, 0.6);
+          } else if (track3D.isCity) {
+            _desiredCamPos
+              .copy(_pPos)
+              .addScaledVector(_sideVec, 16.5 * Math.min(zoom, 1.45))
+              .addScaledVector(_pFwd, 11 * Math.min(zoom, 1.45))
+              .addScaledVector(_worldUp, 16.5 * zoom);
+            _desiredLookAt.copy(_pPos).addScaledVector(_pFwd, 4.5).addScaledVector(_worldUp, 1.1);
+          } else if (track3D.isMotocross) {
+            _desiredCamPos
+              .copy(_pPos)
+              .addScaledVector(_sideVec, 22 * Math.min(zoom, 1.45))
+              .addScaledVector(_pFwd, 10 * Math.min(zoom, 1.45))
+              .addScaledVector(_worldUp, 20 * zoom);
+            _desiredCamPos.y = Math.max(_desiredCamPos.y, _pPos.y + 16.5);
+            _desiredLookAt.copy(_pPos).addScaledVector(_pFwd, 4.5).addScaledVector(_worldUp, 0.9);
           } else {
             _desiredCamPos
               .copy(_pPos)
@@ -872,11 +906,15 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
         } else if (state.cameraMode === "top") {
           _desiredCamPos
             .copy(_pPos)
-            .addScaledVector(_worldUp, 44 * zoom)
-            .addScaledVector(_pFwd, -5);
+            .addScaledVector(_worldUp, (track3D.isIndoor ? 68 : 44) * zoom)
+            .addScaledVector(_pFwd, track3D.isIndoor ? -9 : -5);
           _desiredLookAt.copy(_pPos);
         } else {
-          const dist = Math.max(75, track3D.overviewRadius * 1.65) * zoom;
+          const dist =
+            Math.max(
+              track3D.isIndoor ? 92 : 75,
+              track3D.overviewRadius * (track3D.isIndoor ? 1.85 : 1.65),
+            ) * zoom;
           const yaw = state.orbitYawOffset;
           const pitch = state.orbitPitchOffset;
           _desiredCamPos.set(
@@ -917,6 +955,7 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           _currentLookAt.z = THREE.MathUtils.damp(_currentLookAt.z, _desiredLookAt.z, 8, dt);
         }
         camera.lookAt(_currentLookAt);
+        track3D.updateCameraOcclusion?.(camera.position, _pPos);
 
         const uiMinMs = 1000 / Math.min(24, state.settings.fps);
         if (now - state.lastUiSyncMs >= uiMinMs) {
@@ -1072,7 +1111,15 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     liveRef.current.lastReportedP = -1;
     liveRef.current.lastReportedA = -1;
 
-    applySceneTimeOfDay(liveRef.current.timeOfDay, round.track.surface);
+    const autoTimeOfDay: TimeOfDay = track3D.isNeonTokyo
+      ? "night"
+      : prevWasTokyoRef.current
+        ? "day"
+        : liveRef.current.timeOfDay;
+    prevWasTokyoRef.current = track3D.isNeonTokyo;
+    liveRef.current.timeOfDay = autoTimeOfDay;
+    setTimeOfDay(autoTimeOfDay);
+    applySceneTimeOfDay(autoTimeOfDay, round.track.surface);
 
     setUiTNorm(0);
     setIsPlaying(true);
