@@ -97,7 +97,6 @@ export interface BuiltTrack3D {
   isCity: boolean;
   isNeonTokyo: boolean;
   isMotocross: boolean;
-  updateCameraOcclusion?: (camPos: THREE.Vector3, targetPos: THREE.Vector3) => void;
   sampleAtProgress: (
     progress: number,
     laneOffset: number,
@@ -432,10 +431,10 @@ function getArchetypeControlPoints(archetype: TrackArchetype): {
       return {
         closed: false,
         points: [
-          new THREE.Vector3(-14, 0.2, -98),
-          new THREE.Vector3(16, 11.5, -34),
-          new THREE.Vector3(-18, 23.5, 32),
-          new THREE.Vector3(12, 36.0, 98),
+          new THREE.Vector3(0, 0.2, -98),
+          new THREE.Vector3(0, 11.8, -32),
+          new THREE.Vector3(0, 23.6, 34),
+          new THREE.Vector3(0, 35.5, 98),
         ],
       };
     case "Motocross Track":
@@ -1137,6 +1136,85 @@ function createShoulderGeometry(
   return geo;
 }
 
+function createGroundedSkirtGeometry(
+  samples: TrackSample[],
+  innerHalfWidth: number,
+  outerHalfWidth: number,
+  sideSign: 1 | -1,
+  innerYOffset: number,
+  sampleGroundY: (wx: number, wz: number) => number,
+  dropBelowGround = 0.95,
+): THREE.BufferGeometry {
+  const count = samples.length;
+  const positions = new Float32Array(count * 2 * 3);
+  const normals = new Float32Array(count * 2 * 3);
+  const uvs = new Float32Array(count * 4);
+  const indices = new Uint32Array((count - 1) * 6);
+
+  for (let i = 0; i < count; i++) {
+    const s = samples[i];
+    const pInnerX = s.position.x + s.side.x * innerHalfWidth * sideSign;
+    const pInnerY = s.position.y + innerYOffset;
+    const pInnerZ = s.position.z + s.side.z * innerHalfWidth * sideSign;
+
+    const pOuterX = s.position.x + s.side.x * outerHalfWidth * sideSign;
+    const pOuterZ = s.position.z + s.side.z * outerHalfWidth * sideSign;
+    const groundY = sampleGroundY(pOuterX, pOuterZ);
+    const pOuterY = Math.min(pInnerY - 0.18, groundY - dropBelowGround);
+
+    const v = i * 2;
+    const along = i * 0.5;
+    uvs[v * 2] = 0;
+    uvs[v * 2 + 1] = along;
+    uvs[(v + 1) * 2] = 1;
+    uvs[(v + 1) * 2 + 1] = along;
+    if (sideSign > 0) {
+      positions[v * 3] = pInnerX;
+      positions[v * 3 + 1] = pInnerY;
+      positions[v * 3 + 2] = pInnerZ;
+      positions[(v + 1) * 3] = pOuterX;
+      positions[(v + 1) * 3 + 1] = pOuterY;
+      positions[(v + 1) * 3 + 2] = pOuterZ;
+    } else {
+      positions[v * 3] = pOuterX;
+      positions[v * 3 + 1] = pOuterY;
+      positions[v * 3 + 2] = pOuterZ;
+      positions[(v + 1) * 3] = pInnerX;
+      positions[(v + 1) * 3 + 1] = pInnerY;
+      positions[(v + 1) * 3 + 2] = pInnerZ;
+    }
+
+    normals[v * 3] = 0;
+    normals[v * 3 + 1] = 1;
+    normals[v * 3 + 2] = 0;
+    normals[(v + 1) * 3] = 0;
+    normals[(v + 1) * 3 + 1] = 1;
+    normals[(v + 1) * 3 + 2] = 0;
+
+    if (i < count - 1) {
+      const a = v;
+      const b = v + 1;
+      const c = v + 2;
+      const d = v + 3;
+      const tri = i * 6;
+      indices[tri] = a;
+      indices[tri + 1] = c;
+      indices[tri + 2] = b;
+      indices[tri + 3] = b;
+      indices[tri + 4] = c;
+      indices[tri + 5] = d;
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+  geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(new THREE.BufferAttribute(indices, 1));
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function mulberry32(seed: number) {
   let a = seed;
   return function () {
@@ -1232,12 +1310,53 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
   const isNordic = track.archetype === "Nordic Circle";
   const isHillClimb = track.archetype === "Hill Climb";
   const isAlpine = track.archetype === "Alpine Pass";
+  const isDragStrip =
+    track.archetype === "1/4 Mile Drag" ||
+    track.archetype === "1/2 Mile Drag" ||
+    track.archetype === "1 Mile Drag";
+  const isAirport = isDragStrip || track.archetype === "Slalom Test";
   const visualSamples = isHighway
     ? extendLinearSamples(samples, isDesertHighway ? 340 : 280, isDesertHighway ? 420 : 340, 6)
     : isCity
       ? extendLinearSamples(samples, 80, 95, 5)
       : samples;
   const visualPts = visualSamples.map((s) => s.position);
+
+  const sampleTerrainY = (wx: number, wz: number): number => {
+    if (isNeonTokyo || isAirport || isCity || isIndoor) {
+      return -0.15;
+    }
+    const {
+      distance: dist,
+      nearestY,
+      ceiling,
+    } = roadEnvelope(wx, wz, visualPts, (isHighway ? 22 : 8.2) + Math.SQRT2 * 5.5);
+    if (isHillClimb) {
+      const zClamped = Math.max(-118, Math.min(118, wz));
+      const gradeY = 0.2 + ((zClamped + 98) / 196) * 35.3;
+      const latDist = Math.max(0, Math.abs(wx) - 7.0);
+      const ridgeBoost = Math.min(22, latDist * 0.42);
+      const hill =
+        (Math.sin(wx * 0.035) * Math.cos(wz * 0.035) * 2.1 +
+          Math.sin(wx * 0.08 + wz * 0.06) * 0.75) *
+        Math.min(1, latDist / 26);
+      const raw = gradeY + ridgeBoost + hill - 0.16;
+      return Math.min(raw, ceiling - 0.35);
+    }
+    const roadFlatDist = isHighway ? 24 : isMotocross ? 6.8 : 11;
+    const blendSpan = isMotocross ? 20 : 28;
+    const blend = Math.min(1, Math.max(0, (dist - roadFlatDist) / blendSpan));
+    const hill =
+      Math.sin(wx * 0.035) * Math.cos(wz * 0.035) * 2.4 + Math.sin(wx * 0.08 + wz * 0.06) * 0.9;
+    const hillWeight = isMotocross ? 1.05 : 1.0;
+    const flatKeep = isMotocross ? 0.5 : 0.65;
+    const blended = (nearestY - 0.14) * (1 - blend * flatKeep) + hill * hillWeight * blend - 0.16;
+    const maxAllowed =
+      !isAlpine && dist < 7.2 && Math.abs(ceiling - nearestY) < 2.5
+        ? nearestY - 0.14
+        : ceiling - 0.65;
+    return Math.min(blended, maxAllowed);
+  };
 
   // 0. Procedural Sky Dome (skipped inside indoor arena)
   const skyCanvas = document.createElement("canvas");
@@ -1262,7 +1381,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
   }
 
   // 1. Extended Terrain Floor
-  const terrainSpan = isDesertHighway ? 1680 : isHighway ? 1180 : isCity ? 760 : 660;
+  const terrainSpan = isDesertHighway ? 1680 : isHighway ? 1180 : isCity ? 760 : 680;
   const terrainSegs = isDesertHighway ? 150 : isMotocross ? 160 : isHighway ? 130 : 120;
   const terrainGeo = trackGeo(
     new THREE.PlaneGeometry(terrainSpan, terrainSpan, terrainSegs, terrainSegs),
@@ -1272,44 +1391,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
   for (let i = 0; i < posAttr.count; i++) {
     const vx = posAttr.getX(i);
     const vz = posAttr.getZ(i);
-    const wx = vx + overviewCenter.x;
-    const wz = vz + overviewCenter.z;
-    const {
-      distance: dist,
-      nearestY,
-      ceiling,
-    } = roadEnvelope(wx, wz, visualPts, (isHighway ? 22 : 8.2) + Math.SQRT2 * 5.5);
-    const roadFlatDist = isHighway ? 24 : isMotocross ? 7.5 : 12;
-    const blendSpan = isMotocross ? 22 : 30;
-    const blend = Math.min(1, Math.max(0, (dist - roadFlatDist) / blendSpan));
-    let hill =
-      Math.sin(wx * 0.035) * Math.cos(wz * 0.035) * 2.4 + Math.sin(wx * 0.08 + wz * 0.06) * 0.9;
-    if (isHillClimb) {
-      const ridgeBoost = Math.min(20, Math.max(0, dist - 7.5) * 0.42);
-      const baseSlopeY = nearestY + ridgeBoost;
-      posAttr.setY(i, Math.min(baseSlopeY + hill * 0.4 * blend - 0.16, ceiling - 0.8));
-      continue;
-    } else if (
-      track.archetype === "Tokyo Loop" ||
-      track.archetype === "Slalom Test" ||
-      isCity ||
-      isIndoor
-    ) {
-      hill = 0;
-    }
-    const baseTerrainY =
-      track.archetype === "Tokyo Loop" || track.archetype === "Slalom Test" || isCity || isIndoor
-        ? -0.15
-        : nearestY - 0.14;
-    const hillWeight = isMotocross ? 1.15 : 1.0;
-    const flatKeep = isMotocross ? 0.55 : 0.65;
-    posAttr.setY(
-      i,
-      Math.min(
-        baseTerrainY * (1 - blend * flatKeep) + hill * hillWeight * blend - 0.16,
-        ceiling - 0.8,
-      ),
-    );
+    posAttr.setY(i, sampleTerrainY(vx + overviewCenter.x, vz + overviewCenter.z));
   }
   terrainGeo.computeVertexNormals();
   const terrainMat = trackMat(
@@ -1511,38 +1593,53 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     rightShoulder.receiveShadow = true;
     group.add(leftShoulder, rightShoulder);
   }
-  if (isMotocross) {
-    // Solid sloped earthen embankments rooting tall MX tabletops & ridge hills cleanly to the ground
+  if (isMotocross || isForestRoad || isHillClimb || isNordic || track.archetype === "Twisty Road") {
+    // Continuous grounded roadside embankment skirts so hills, crests & mountain grades never float above terrain
+    const skirtColor = isMotocross
+      ? track.surface === "Mud"
+        ? 0x422e1d
+        : track.surface === "Snow"
+          ? 0xcbd5e1
+          : 0x6e533a
+      : isNordic || track.surface === "Snow"
+        ? 0xdce7f2
+        : isForestRoad
+          ? 0x4b5e35
+          : 0x5c6656;
     const bermMat = trackMat(
       new THREE.MeshStandardMaterial({
-        color: track.surface === "Mud" ? 0x422e1d : track.surface === "Snow" ? 0xcbd5e1 : 0x6e533a,
+        color: skirtColor,
         map: trackTex(createSurfaceDetailTexture("Gravel", true)),
         roughness: 0.96,
         metalness: 0.02,
       }),
     );
+    const skirtInner = roadHalfWidth + (isForestRoad ? 1.1 : isMotocross ? 0.92 : 0.85);
+    const skirtOuter = roadHalfWidth + (isMotocross ? 6.6 : isHillClimb ? 5.6 : 4.6);
     const bermL = new THREE.Mesh(
       trackGeo(
-        createShoulderGeometry(
+        createGroundedSkirtGeometry(
           visualSamples,
-          roadHalfWidth + 0.95,
-          roadHalfWidth + 5.1,
+          skirtInner,
+          skirtOuter,
           1,
           -0.02,
-          -2.4,
+          sampleTerrainY,
+          0.95,
         ),
       ),
       bermMat,
     );
     const bermR = new THREE.Mesh(
       trackGeo(
-        createShoulderGeometry(
+        createGroundedSkirtGeometry(
           visualSamples,
-          roadHalfWidth + 0.95,
-          roadHalfWidth + 5.1,
+          skirtInner,
+          skirtOuter,
           -1,
           -0.02,
-          -2.4,
+          sampleTerrainY,
+          0.95,
         ),
       ),
       bermMat,
@@ -1550,6 +1647,44 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     bermL.receiveShadow = true;
     bermR.receiveShadow = true;
     group.add(bermL, bermR);
+  }
+  if (isAlpine) {
+    // Solid underside deck + stone mountain viaduct piers supporting elevated Alpine Pass switchback bridges
+    const alpineStoneMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9, metalness: 0.08 }),
+    );
+    const underDeck = new THREE.Mesh(
+      trackGeo(createRibbonGeometry(visualSamples, false, roadHalfWidth + 0.95, -0.36)),
+      alpineStoneMat,
+    );
+    group.add(underDeck);
+    const alpinePierGeo = trackGeo(new THREE.BoxGeometry(2.8, 1.0, 2.8));
+    const pierPositions: { x: number; y: number; z: number; h: number }[] = [];
+    for (let i = 6; i < visualSamples.length - 6; i += 9) {
+      const s = visualSamples[i];
+      if (s.position.y < 3.6) continue;
+      const gY = sampleTerrainY(s.position.x, s.position.z) - 1.1;
+      const topY = s.position.y - 0.34;
+      const h = topY - gY;
+      if (h > 0.6) {
+        pierPositions.push({ x: s.position.x, y: gY + h * 0.5, z: s.position.z, h });
+      }
+    }
+    if (pierPositions.length > 0) {
+      const aPiers = new THREE.InstancedMesh(alpinePierGeo, alpineStoneMat, pierPositions.length);
+      const aDummy = new THREE.Object3D();
+      pierPositions.forEach((p, idx) => {
+        aDummy.position.set(p.x, p.y, p.z);
+        aDummy.rotation.set(0, 0, 0);
+        aDummy.scale.set(1, p.h, 1);
+        aDummy.updateMatrix();
+        aPiers.setMatrixAt(idx, aDummy.matrix);
+      });
+      aPiers.instanceMatrix.needsUpdate = true;
+      aPiers.computeBoundingSphere();
+      aPiers.castShadow = true;
+      group.add(aPiers);
+    }
   }
   if (isNordic) {
     // Raised white plowed snow berms flanking Nordic Circle curves
@@ -1619,7 +1754,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       ),
     );
   }
-  if (track.category === "Drag") {
+  if (isDragStrip) {
     // Concrete NHRA safety walls along drag strip edges
     const dragWallMat = trackMat(
       new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85, metalness: 0.05 }),
@@ -1790,13 +1925,23 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       neonCyanMat,
       pillarCount,
     );
-    const m = new THREE.Matrix4();
+    const pMat4 = new THREE.Matrix4();
+    const pQuat = new THREE.Quaternion();
+    const pScale = new THREE.Vector3(1, 1, 1);
+    const pPos = new THREE.Vector3();
     for (let i = 0; i < pillarCount; i++) {
       const s = samples[Math.floor((i / pillarCount) * (samples.length - 1))];
-      m.makeTranslation(s.position.x, s.position.y * 0.5 - 0.1, s.position.z);
-      pillars.setMatrixAt(i, m);
-      m.makeTranslation(s.position.x, s.position.y - 0.8, s.position.z);
-      pillarRings.setMatrixAt(i, m);
+      const baseY = -0.5;
+      const topY = s.position.y - 0.32;
+      const h = Math.max(0.5, topY - baseY);
+      pPos.set(s.position.x, baseY + h * 0.5, s.position.z);
+      pScale.set(1, h / 4.4, 1);
+      pMat4.compose(pPos, pQuat, pScale);
+      pillars.setMatrixAt(i, pMat4);
+      pPos.set(s.position.x, topY - 0.45, s.position.z);
+      pScale.set(1, 1, 1);
+      pMat4.compose(pPos, pQuat, pScale);
+      pillarRings.setMatrixAt(i, pMat4);
     }
     pillars.instanceMatrix.needsUpdate = true;
     pillarRings.instanceMatrix.needsUpdate = true;
@@ -2024,7 +2169,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
         pod.position.set(-1.4 + p * 0.7, 4.75, 0);
         gate.add(pod);
       }
-      if (track.category === "Drag") {
+      if (isDragStrip) {
         const treePost = new THREE.Mesh(
           trackGeo(new THREE.BoxGeometry(0.24, 2.6, 0.24)),
           gantryMat,
@@ -2168,10 +2313,9 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
   // 6. Rich Environment Scenery (Buildings, Pit Garages, Control Tower, Light Poles, Billboards, Trees)
   const rand = mulberry32(track.id.split("").reduce((acc, c) => acc + c.charCodeAt(0), 17));
 
-  const isAirport = track.archetype === "Slalom Test";
   const isUrban = track.archetype === "City Streets" || track.archetype === "Tokyo Loop";
   const isCircuitOrDrag =
-    track.category === "Drag" ||
+    isDragStrip ||
     track.archetype === "Fast Circuit" ||
     track.archetype === "Karting Circuit" ||
     track.archetype === "Test Bowl" ||
@@ -2185,29 +2329,85 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     }),
   );
 
-  let updateCityOcclusion: ((camPos: THREE.Vector3, targetPos: THREE.Vector3) => void) | undefined;
-
   if (isAirport) {
-    // Airport Runway Apron, Markings, Control Tower, Aircraft Hangar & Windsock
+    // Active Airport Raceway Apron, Parallel Runway, Taxiways, Control Tower, Twin Hangars, Parked Jet & Windsock
+    const apronLen = Math.max(220, totalLength + 120);
+    const halfLen = apronLen * 0.5;
     const tarmacMat = trackMat(
       new THREE.MeshStandardMaterial({ color: 0x262d38, roughness: 0.85, metalness: 0.05 }),
     );
-    const tarmacApron = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(108, 0.14, 212)), tarmacMat);
+    const tarmacApron = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(162, 0.14, apronLen)),
+      tarmacMat,
+    );
     tarmacApron.position.set(0, 0.01, 0);
     tarmacApron.receiveShadow = true;
     group.add(tarmacApron);
 
     const stripeWhiteMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }));
-    // Runway centerline dashes & threshold piano keys
-    for (let d = -82; d <= 86; d += 12) {
-      const dash = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.45, 0.03, 5.4)), stripeWhiteMat);
-      dash.position.set(0, 0.095, d);
-      group.add(dash);
-    }
-    for (let k = -26; k <= 26; k += 4.2) {
-      const key = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.4, 0.03, 8.5)), stripeWhiteMat);
-      key.position.set(k, 0.09, -92);
-      group.add(key);
+    const taxiYellowMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+
+    if (isDragStrip) {
+      // Parallel Active Runway at x = -54 (cleanly left of drag grandstands & race control complex)
+      const runwayX = -54;
+      const rwEdgeGeo = trackGeo(new THREE.BoxGeometry(0.55, 0.03, apronLen - 18));
+      const rwEdgeL = new THREE.Mesh(rwEdgeGeo, stripeWhiteMat);
+      rwEdgeL.position.set(runwayX - 14, 0.088, 0);
+      const rwEdgeR = new THREE.Mesh(rwEdgeGeo, stripeWhiteMat);
+      rwEdgeR.position.set(runwayX + 14, 0.088, 0);
+      group.add(rwEdgeL, rwEdgeR);
+      for (let d = -halfLen + 26; d <= halfLen - 26; d += 14) {
+        const dash = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.65, 0.03, 7.2)),
+          stripeWhiteMat,
+        );
+        dash.position.set(runwayX, 0.088, d);
+        group.add(dash);
+      }
+      for (const threshZ of [-halfLen + 14, halfLen - 14]) {
+        for (let k = -11; k <= 11; k += 3.6) {
+          const key = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(1.5, 0.03, 9.0)),
+            stripeWhiteMat,
+          );
+          key.position.set(runwayX + k, 0.088, threshZ);
+          group.add(key);
+        }
+      }
+      // East Taxiway yellow centerline (x = +30) & hangar aprons
+      const taxiLine = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.38, 0.03, apronLen - 28)),
+        taxiYellowMat,
+      );
+      taxiLine.position.set(30, 0.088, 0);
+      group.add(taxiLine);
+      for (const cz of [-34, 26]) {
+        const stub = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(16, 0.03, 0.36)), taxiYellowMat);
+        stub.position.set(38, 0.088, cz);
+        group.add(stub);
+      }
+      // Yellow runway blast-pad chevrons past finish line
+      const endZ = samples[samples.length - 1]!.position.z;
+      for (let b = 0; b < 3; b++) {
+        const bar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(9.6, 0.03, 0.7)), taxiYellowMat);
+        bar.position.set(0, 0.092, endZ + 18 + b * 7);
+        group.add(bar);
+      }
+    } else {
+      // Slalom runway centerline dashes & threshold piano keys
+      for (let d = -82; d <= 86; d += 12) {
+        const dash = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.45, 0.03, 5.4)),
+          stripeWhiteMat,
+        );
+        dash.position.set(0, 0.095, d);
+        group.add(dash);
+      }
+      for (let k = -26; k <= 26; k += 4.2) {
+        const key = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.4, 0.03, 8.5)), stripeWhiteMat);
+        key.position.set(k, 0.09, -92);
+        group.add(key);
+      }
     }
 
     const metalWallMat = trackMat(
@@ -2220,52 +2420,114 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 }),
     );
 
-    // Airport Control Tower
+    // Airport Control Tower (x = -33 on Drag so clear of Race Control complex at -16.7 and runway at -54)
+    const towerX = isDragStrip ? -33 : -28;
+    const towerZ = isDragStrip ? -16 : 12;
     const towerBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(7.5, 19, 7.5)), metalWallMat);
-    towerBase.position.set(-28, 9.5, 12);
+    towerBase.position.set(towerX, 9.5, towerZ);
     towerBase.castShadow = true;
     const towerCab = new THREE.Mesh(
       trackGeo(new THREE.BoxGeometry(11.5, 3.6, 11.5)),
       windowGlowMat,
     );
-    towerCab.position.set(-28, 20.4, 12);
+    towerCab.position.set(towerX, 20.4, towerZ);
     const towerRoof = new THREE.Mesh(
       trackGeo(new THREE.BoxGeometry(12.8, 0.8, 12.8)),
       accentAmberMat,
     );
-    towerRoof.position.set(-28, 22.6, 12);
+    towerRoof.position.set(towerX, 22.6, towerZ);
     const antenna = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.12, 0.18, 6.5, 6)),
       metalWallMat,
     );
-    antenna.position.set(-28, 26, 12);
+    antenna.position.set(towerX, 26, towerZ);
     group.add(towerBase, towerCab, towerRoof, antenna);
 
-    // Wide Aircraft Hangar
-    const hangarBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(24, 10, 38)), metalWallMat);
-    hangarBody.position.set(40, 5, -18);
-    hangarBody.castShadow = true;
-    const hangarArch = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(12, 12, 38, 16, 1, false, 0, Math.PI)),
-      hangarRoofMat,
-    );
-    hangarArch.rotation.z = Math.PI / 2;
-    hangarArch.rotation.y = Math.PI / 2;
-    hangarArch.position.set(40, 10, -18);
-    group.add(hangarBody, hangarArch);
+    // Aircraft Hangar(s) on right apron (clear of drag grandstands at x = ±13.7)
+    const hangarSpecs = isDragStrip
+      ? [
+          { x: 52, z: -34 },
+          { x: 52, z: 26 },
+        ]
+      : [{ x: 40, z: -18 }];
+    hangarSpecs.forEach(({ x: hx, z: hz }) => {
+      const hangarBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(24, 10, 38)), metalWallMat);
+      hangarBody.position.set(hx, 5.05, hz);
+      hangarBody.castShadow = true;
+      const hangarArch = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(12, 12, 38, 16, 1, false, 0, Math.PI)),
+        hangarRoofMat,
+      );
+      hangarArch.rotation.z = Math.PI / 2;
+      hangarArch.rotation.y = Math.PI / 2;
+      hangarArch.position.set(hx, 10.05, hz);
+      group.add(hangarBody, hangarArch);
+    });
+
+    if (isDragStrip) {
+      // Parked Airport Executive Jet on the parallel runway/apron
+      const jetGroup = new THREE.Group();
+      jetGroup.position.set(-54, 0.08, 28);
+      const jetWhiteMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.38, metalness: 0.25 }),
+      );
+      const fuselage = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(1.35, 1.35, 22, 12)),
+        jetWhiteMat,
+      );
+      fuselage.rotation.x = Math.PI / 2;
+      fuselage.position.y = 2.4;
+      const nose = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(1.35, 4.2, 12)), jetWhiteMat);
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(0, 2.4, 13.1);
+      const wing = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(21, 0.35, 3.8)), jetWhiteMat);
+      wing.position.set(0, 2.0, 1.0);
+      const tailFin = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.35, 5.2, 3.2)),
+        accentAmberMat,
+      );
+      tailFin.position.set(0, 5.0, -9.2);
+      const hStab = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(7.2, 0.28, 1.9)), jetWhiteMat);
+      hStab.position.set(0, 3.1, -9.8);
+      const gearStrutMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.6 }),
+      );
+      const gearTireMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 }),
+      );
+      const wheelGeo = trackGeo(new THREE.CylinderGeometry(0.45, 0.45, 0.36, 12));
+      wheelGeo.rotateZ(Math.PI / 2);
+      for (const [gx, gz] of [
+        [0, 6.8],
+        [-3.2, -1.2],
+        [3.2, -1.2],
+      ] as const) {
+        const strut = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(0.14, 0.14, 1.6, 8)),
+          gearStrutMat,
+        );
+        strut.position.set(gx, 1.15, gz);
+        const tire = new THREE.Mesh(wheelGeo, gearTireMat);
+        tire.position.set(gx, 0.42, gz);
+        jetGroup.add(strut, tire);
+      }
+      jetGroup.add(fuselage, nose, wing, tailFin, hStab);
+      group.add(jetGroup);
+    }
 
     // Windsock mast
+    const sockX = isDragStrip ? -26 : -22;
     const sockMast = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.15, 0.2, 8.5, 8)),
       metalWallMat,
     );
-    sockMast.position.set(-22, 4.25, -42);
+    sockMast.position.set(sockX, 4.25, -42);
     const sockCone = new THREE.Mesh(
       trackGeo(new THREE.ConeGeometry(0.55, 2.8, 10)),
       accentAmberMat,
     );
     sockCone.rotation.z = -Math.PI / 2.2;
-    sockCone.position.set(-20.6, 8.1, -42);
+    sockCone.position.set(sockX + 1.4, 8.1, -42);
     group.add(sockMast, sockCone);
   } else if (isCity) {
     // REBUILT CITY STREETS: Dense Street-Front Buildings, Sidewalk Trees, Green City Park, Fountain, Crosswalks & Traffic Lights!
@@ -2309,25 +2571,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     const dummy = new THREE.Object3D();
     let placed = 0;
     const paletteHues = [0x9ca3af, 0xb8a38c, 0xa87c65, 0x8697a8, 0x94a3b8, 0xc7bba9, 0x718096];
-    const cityOccluders: {
-      bx: number;
-      bz: number;
-      sx: number;
-      bh: number;
-      sz: number;
-      yaw: number;
-      radius: number;
-      capSx: number;
-      capSy: number;
-      capSz: number;
-      capY: number;
-      hasAwning: boolean;
-      ax: number;
-      az: number;
-      asx: number;
-      asz: number;
-      hidden: boolean;
-    }[] = [];
+    const placedCityBoxes: { x: number; z: number; r: number }[] = [];
 
     // Cross-streets & zebra crosswalks at the 90-degree intersections
     const crossMat = trackMat(
@@ -2469,12 +2713,29 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     cCrowns.castShadow = true;
     group.add(cTrunks, cCrowns);
 
-    // Street-front buildings right behind the sidewalks + background city skyline blocks
-    const isClearCitySpot = (bx: number, bz: number, minDist: number) => {
-      if (bx > 50 && bx < 130 && bz < -42 && bz > -92) return false; // keep City Park clear
+    // Street-front buildings right behind sidewalks + non-overlapping skyline towers (low storefronts on TV camera +s.side so ZERO flickering/occlusion!)
+    const isClearCitySpot = (
+      bx: number,
+      bz: number,
+      minRoadDist: number,
+      footR: number,
+      checkCamCorridor = false,
+    ) => {
+      if (bx > 48 && bx < 132 && bz < -40 && bz > -94) return false; // keep City Park clear
       for (let s = 0; s < visualSamples.length; s += 2) {
         const sp = visualSamples[s].position;
-        if ((bx - sp.x) ** 2 + (bz - sp.z) ** 2 < minDist * minDist) return false;
+        const ss = visualSamples[s].side;
+        const dx = bx - sp.x;
+        const dz = bz - sp.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < minRoadDist * minRoadDist) return false;
+        if (checkCamCorridor && dx * ss.x + dz * ss.z > -4 && dSq < (38 + footR) ** 2) {
+          return false;
+        }
+      }
+      for (let i = 0; i < placedCityBoxes.length; i++) {
+        const o = placedCityBoxes[i]!;
+        if ((bx - o.x) ** 2 + (bz - o.z) ** 2 < (footR + o.r + 1.4) ** 2) return false;
       }
       return true;
     };
@@ -2483,12 +2744,14 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       for (const sideSign of [1, -1] as const) {
         if (placed >= bldgCount) break;
         const bw = 9 + rand() * 5;
-        const bd = 8 + rand() * 5;
-        const bh = 10 + rand() * 18;
-        const lat = roadHalfWidth + 4.4 + bd * 0.52;
+        const bd = 8 + rand() * 4.5;
+        // Keep +s.side (camera side) as sleek 1-2 story shops so elevated TV camera never hides/clips buildings!
+        const bh = sideSign > 0 ? 4.8 + rand() * 3.0 : 11 + rand() * 17;
+        const lat = roadHalfWidth + 4.5 + bd * 0.55;
         const bx = s.position.x + s.side.x * sideSign * lat;
         const bz = s.position.z + s.side.z * sideSign * lat;
-        if (!isClearCitySpot(bx, bz, roadHalfWidth + 4.2 + Math.max(bw, bd) * 0.35)) continue;
+        const footR = Math.hypot(bd, bw) * 0.5;
+        if (!isClearCitySpot(bx, bz, roadHalfWidth + 4.2 + bd * 0.45, footR, false)) continue;
         const yaw = Math.atan2(s.tangent.x, s.tangent.z);
         dummy.position.set(bx, bh * 0.5, bz);
         dummy.rotation.set(0, yaw, 0);
@@ -2496,51 +2759,34 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
         dummy.updateMatrix();
         buildings.setMatrixAt(placed, dummy.matrix);
         buildings.setColorAt(placed, new THREE.Color(paletteHues[placed % paletteHues.length]));
-        dummy.position.set(bx, bh - 0.35, bz);
-        dummy.scale.set(bd + 0.3, 0.55, bw + 0.3);
+        dummy.position.set(bx, bh + 0.27, bz);
+        dummy.scale.set(bd + 0.36, 0.54, bw + 0.36);
         dummy.updateMatrix();
         roofCaps.setMatrixAt(placed, dummy.matrix);
-        const ax = bx - s.side.x * sideSign * (bd * 0.45);
-        const az = bz - s.side.z * sideSign * (bd * 0.45);
-        dummy.position.set(ax, 3.4, az);
-        dummy.scale.set(1.2, 0.35, bw * 0.78);
+        const ax = bx - s.side.x * sideSign * (bd * 0.52);
+        const az = bz - s.side.z * sideSign * (bd * 0.52);
+        dummy.position.set(ax, 3.2, az);
+        dummy.scale.set(1.25, 0.34, bw * 0.78);
         dummy.updateMatrix();
         shopAwnings.setMatrixAt(placed, dummy.matrix);
-        cityOccluders.push({
-          bx,
-          bz,
-          sx: bd,
-          bh,
-          sz: bw,
-          yaw,
-          radius: Math.hypot(bd, bw) * 0.5,
-          capSx: bd + 0.3,
-          capSy: 0.55,
-          capSz: bw + 0.3,
-          capY: bh - 0.35,
-          hasAwning: true,
-          ax,
-          az,
-          asx: 1.2,
-          asz: bw * 0.78,
-          hidden: false,
-        });
+        placedCityBoxes.push({ x: bx, z: bz, r: footR });
         placed++;
       }
     }
-    // Background city towers
+    // Background city towers (strictly separated + clear of +s.side TV camera corridor)
     let bgAttempts = 0;
-    while (placed < bldgCount && bgAttempts < 420) {
+    while (placed < bldgCount && bgAttempts < 700) {
       bgAttempts++;
       const ref = visualSamples[Math.floor(rand() * visualSamples.length)];
-      const sideSign = rand() > 0.5 ? 1 : -1;
-      const bw = 11 + rand() * 9;
-      const bd = 11 + rand() * 9;
-      const bh = 22 + rand() * 34;
-      const lat = 28 + rand() * 55;
+      const sideSign = rand() > 0.25 ? -1 : 1;
+      const bw = 11 + rand() * 8;
+      const bd = 11 + rand() * 8;
+      const bh = sideSign < 0 ? 22 + rand() * 34 : 18 + rand() * 22;
+      const lat = (sideSign > 0 ? 46 : 28) + rand() * 58;
       const bx = ref.position.x + ref.side.x * sideSign * lat;
       const bz = ref.position.z + ref.side.z * sideSign * lat;
-      if (!isClearCitySpot(bx, bz, 22)) continue;
+      const footR = Math.hypot(bw, bd) * 0.5;
+      if (!isClearCitySpot(bx, bz, 24 + footR * 0.5, footR, true)) continue;
       const yaw = rand() * 0.4;
       dummy.position.set(bx, bh * 0.5, bz);
       dummy.rotation.set(0, yaw, 0);
@@ -2548,33 +2794,15 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       dummy.updateMatrix();
       buildings.setMatrixAt(placed, dummy.matrix);
       buildings.setColorAt(placed, new THREE.Color(paletteHues[placed % paletteHues.length]));
-      dummy.position.set(bx, bh - 0.45, bz);
-      dummy.scale.set(bw + 0.25, 0.7, bd + 0.25);
+      dummy.position.set(bx, bh + 0.35, bz);
+      dummy.scale.set(bw + 0.35, 0.7, bd + 0.35);
       dummy.updateMatrix();
       roofCaps.setMatrixAt(placed, dummy.matrix);
-      dummy.position.set(bx, 0.1, bz);
+      dummy.position.set(bx, 0.05, bz);
       dummy.scale.set(0.01, 0.01, 0.01);
       dummy.updateMatrix();
       shopAwnings.setMatrixAt(placed, dummy.matrix);
-      cityOccluders.push({
-        bx,
-        bz,
-        sx: bw,
-        bh,
-        sz: bd,
-        yaw,
-        radius: Math.hypot(bw, bd) * 0.5,
-        capSx: bw + 0.25,
-        capSy: 0.7,
-        capSz: bd + 0.25,
-        capY: bh - 0.45,
-        hasAwning: false,
-        ax: bx,
-        az: bz,
-        asx: 0.01,
-        asz: 0.01,
-        hidden: false,
-      });
+      placedCityBoxes.push({ x: bx, z: bz, r: footR });
       placed++;
     }
     buildings.count = placed;
@@ -2590,70 +2818,6 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     buildings.castShadow = true;
     buildings.receiveShadow = true;
     group.add(buildings, roofCaps, shopAwnings);
-
-    const _occDummy = new THREE.Object3D();
-    updateCityOcclusion = (camPos: THREE.Vector3, targetPos: THREE.Vector3) => {
-      const cx = camPos.x;
-      const cy = camPos.y;
-      const cz = camPos.z;
-      const dx = targetPos.x - cx;
-      const dz = targetPos.z - cz;
-      const lenSq = dx * dx + dz * dz || 1;
-      let dirty = false;
-
-      for (let i = 0; i < cityOccluders.length; i++) {
-        const b = cityOccluders[i]!;
-        const t = Math.max(0, Math.min(1, ((b.bx - cx) * dx + (b.bz - cz) * dz) / lenSq));
-        const px = cx + dx * t;
-        const pz = cz + dz * t;
-        const rayY = cy + (targetPos.y - cy) * t;
-        const distRayXZ = Math.hypot(b.bx - px, b.bz - pz);
-        const distCamXZ = Math.hypot(b.bx - cx, b.bz - cz);
-        const blocksRay = distRayXZ < b.radius + 4.2 && rayY < b.bh + 4.0;
-        const insideCam = distCamXZ < b.radius + 6.5 && cy < b.bh + 4.5;
-        const shouldHide = blocksRay || insideCam;
-
-        if (shouldHide !== b.hidden) {
-          b.hidden = shouldHide;
-          dirty = true;
-          if (shouldHide) {
-            _occDummy.position.set(b.bx, -20, b.bz);
-            _occDummy.rotation.set(0, 0, 0);
-            _occDummy.scale.set(0.0001, 0.0001, 0.0001);
-            _occDummy.updateMatrix();
-            buildings.setMatrixAt(i, _occDummy.matrix);
-            roofCaps.setMatrixAt(i, _occDummy.matrix);
-            shopAwnings.setMatrixAt(i, _occDummy.matrix);
-          } else {
-            _occDummy.position.set(b.bx, b.bh * 0.5, b.bz);
-            _occDummy.rotation.set(0, b.yaw, 0);
-            _occDummy.scale.set(b.sx, b.bh, b.sz);
-            _occDummy.updateMatrix();
-            buildings.setMatrixAt(i, _occDummy.matrix);
-
-            _occDummy.position.set(b.bx, b.capY, b.bz);
-            _occDummy.scale.set(b.capSx, b.capSy, b.capSz);
-            _occDummy.updateMatrix();
-            roofCaps.setMatrixAt(i, _occDummy.matrix);
-
-            if (b.hasAwning) {
-              _occDummy.position.set(b.ax, 3.4, b.az);
-              _occDummy.scale.set(b.asx, 0.35, b.asz);
-            } else {
-              _occDummy.position.set(b.bx, 0.1, b.bz);
-              _occDummy.scale.set(0.01, 0.01, 0.01);
-            }
-            _occDummy.updateMatrix();
-            shopAwnings.setMatrixAt(i, _occDummy.matrix);
-          }
-        }
-      }
-      if (dirty) {
-        buildings.instanceMatrix.needsUpdate = true;
-        roofCaps.instanceMatrix.needsUpdate = true;
-        shopAwnings.instanceMatrix.needsUpdate = true;
-      }
-    };
   } else if (isIndoor) {
     // INDOOR KARTING ARENA (open overhead center so ceiling/elevated camera sees everything cleanly!)
     const wallMat = trackMat(
@@ -2891,6 +3055,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     let tPlaced = 0;
     let cPlaced = 0;
     let chevPlaced = 0;
+    const placedKartBarriers: { x: number; z: number }[] = [];
     for (let i = 3; i < samples.length - 3; i += 3) {
       const s = samples[i];
       const isTurn = Math.abs(s.signedCurvature) > 0.012;
@@ -2898,6 +3063,9 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       if (bPlaced < bCount && (isTurn || i % 6 === 0)) {
         const bx = s.position.x + s.side.x * outerSign * (roadHalfWidth + 1.35);
         const bz = s.position.z + s.side.z * outerSign * (roadHalfWidth + 1.35);
+        if (roadEnvelope(bx, bz, visualPts, 9).distance < roadHalfWidth + 0.55) continue;
+        if (placedKartBarriers.some((p) => (bx - p.x) ** 2 + (bz - p.z) ** 2 < 2.2 * 2.2)) continue;
+        placedKartBarriers.push({ x: bx, z: bz });
         dummy.position.set(bx, 0.46, bz);
         dummy.rotation.set(0, Math.atan2(s.tangent.x, s.tangent.z) + Math.PI / 2, 0);
         dummy.scale.set(1, 1, 1);
@@ -2999,26 +3167,51 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     const horizSigns = new THREE.InstancedMesh(bldgGeo, neonMat, bldgCount);
     const neonPalette = [0x22d3ee, 0xf43f5e, 0xa855f7, 0xfacc15, 0x10b981, 0x38bdf8, 0xfb7185];
     const dummy = new THREE.Object3D();
+    const placedTokyoTowers: { x: number; z: number; r: number }[] = [];
     let placed = 0;
     let attempts = 0;
-    while (placed < bldgCount && attempts < 1400) {
+    while (placed < bldgCount && attempts < 2600) {
       attempts++;
       const angle = rand() * Math.PI * 2;
-      const radius = 20 + rand() * 165;
+      const radius = 24 + rand() * 168;
       const bx = overviewCenter.x + Math.cos(angle) * radius;
       const bz = overviewCenter.z + Math.sin(angle) * radius;
-      const bw = 7.5 + rand() * 9.5;
-      const bd = 7.5 + rand() * 9.5;
+      const bw = 8.0 + rand() * 8.5;
+      const bd = 8.0 + rand() * 8.5;
+      const footR = Math.hypot(bw, bd) * 0.5;
+      // Clear Rainbow Bridge & Tokyo Tower landmarks
+      if ((bx - 82) ** 2 + (bz - 58) ** 2 < (52 + footR) ** 2) continue;
+      if ((bx + 122) ** 2 + (bz + 4) ** 2 < (24 + footR) ** 2) continue;
+      // Clear elevated viaduct & keep +s.side TV camera flight corridor completely open
       let tooClose = false;
-      for (let s = 0; s < samples.length; s += 3) {
+      for (let s = 0; s < samples.length; s += 2) {
         const sp = samples[s].position;
-        if ((bx - sp.x) ** 2 + (bz - sp.z) ** 2 < 21 * 21) {
+        const ss = samples[s].side;
+        const dx = bx - sp.x;
+        const dz = bz - sp.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < (25 + footR * 0.45) ** 2) {
+          tooClose = true;
+          break;
+        }
+        if (dx * ss.x + dz * ss.z > -4 && dSq < (40 + footR * 0.5) ** 2) {
           tooClose = true;
           break;
         }
       }
       if (tooClose) continue;
-      const bh = 26 + rand() * 62;
+      // Enforce zero building-to-building overlap so neon bands never Z-fight or strobe
+      for (let i = 0; i < placedTokyoTowers.length; i++) {
+        const o = placedTokyoTowers[i]!;
+        if ((bx - o.x) ** 2 + (bz - o.z) ** 2 < (footR + o.r + 3.0) ** 2) {
+          tooClose = true;
+          break;
+        }
+      }
+      if (tooClose) continue;
+      placedTokyoTowers.push({ x: bx, z: bz, r: footR });
+
+      const bh = 26 + rand() * 58;
       const yaw = rand() * 0.45;
       dummy.position.set(bx, bh * 0.5, bz);
       dummy.rotation.set(0, yaw, 0);
@@ -3032,28 +3225,28 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
 
       const nColA = new THREE.Color(neonPalette[placed % neonPalette.length]!);
       const nColB = new THREE.Color(neonPalette[(placed + 3) % neonPalette.length]!);
-      dummy.position.set(bx, bh - 0.5, bz);
-      dummy.scale.set(bw + 0.28, 0.7, bd + 0.28);
+      dummy.position.set(bx, bh + 0.38, bz);
+      dummy.scale.set(bw + 0.44, 0.76, bd + 0.44);
       dummy.updateMatrix();
       roofStrips.setMatrixAt(placed, dummy.matrix);
       roofStrips.setColorAt(placed, nColA);
 
-      // Vertical neon kanban signboard jutting out on facade
+      // Vertical neon kanban signboard cleanly separated from facade
       const signSide = placed % 2 === 0 ? 1 : -1;
       dummy.position.set(
-        bx + Math.cos(yaw) * (bw * 0.52) * signSide,
+        bx + Math.cos(yaw) * (bw * 0.5 + 0.55) * signSide,
         bh * (0.38 + (placed % 3) * 0.14),
-        bz - Math.sin(yaw) * (bw * 0.52) * signSide,
+        bz - Math.sin(yaw) * (bw * 0.5 + 0.55) * signSide,
       );
       dummy.rotation.set(0, yaw, 0);
-      dummy.scale.set(0.55, 8 + rand() * 14, 1.8);
+      dummy.scale.set(0.52, 8 + rand() * 14, 1.8);
       dummy.updateMatrix();
       vertSigns.setMatrixAt(placed, dummy.matrix);
       vertSigns.setColorAt(placed, nColB);
 
-      // Horizontal glowing mid-facade billboard band
+      // Horizontal glowing mid-facade billboard band cleanly proud of facade
       dummy.position.set(bx, bh * 0.52, bz);
-      dummy.scale.set(bw + 0.36, 1.25, bd + 0.36);
+      dummy.scale.set(bw + 0.56, 1.25, bd + 0.56);
       dummy.updateMatrix();
       horizSigns.setMatrixAt(placed, dummy.matrix);
       horizSigns.setColorAt(placed, nColA);
@@ -3123,16 +3316,28 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     const hayGeo = trackGeo(new THREE.CylinderGeometry(1.15, 1.15, 1.7, 12));
     hayGeo.rotateZ(Math.PI / 2);
 
+    const cabinPlinthMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 }),
+    );
     meadowSpots.forEach((m, mIdx) => {
-      const mEnv = roadEnvelope(m.x, m.z, visualPts, 28);
-      const my = mEnv.nearestY - 0.04;
-      const patch = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(m.r, 28)), meadowGrassMat);
-      patch.rotation.x = -Math.PI / 2;
-      patch.position.set(m.x, my + 0.03, m.z);
+      // Terrain-conforming grassy meadow patch (Zero rigid horizontal floating discs!)
+      const patchGeo = trackGeo(new THREE.RingGeometry(0.05, m.r, 32, 10));
+      patchGeo.rotateX(-Math.PI / 2);
+      const pAttr = patchGeo.attributes.position as THREE.BufferAttribute;
+      for (let vi = 0; vi < pAttr.count; vi++) {
+        const vx = pAttr.getX(vi);
+        const vz = pAttr.getZ(vi);
+        const rDist = Math.hypot(vx, vz);
+        const edgeFade = Math.max(0, 1 - Math.max(0, rDist - m.r * 0.75) / (m.r * 0.25));
+        pAttr.setY(vi, sampleTerrainY(m.x + vx, m.z + vz) + 0.05 * edgeFade);
+      }
+      patchGeo.computeVertexNormals();
+      const patch = new THREE.Mesh(patchGeo, meadowGrassMat);
+      patch.position.set(m.x, 0, m.z);
       patch.receiveShadow = true;
       group.add(patch);
 
-      // Round golden hay bales scattered naturally in the meadow
+      // Round golden hay bales scattered naturally & grounded in the meadow
       const baleOffsets: [number, number, number][] = [
         [-6, -4, 0.3],
         [4, 3, -0.5],
@@ -3142,44 +3347,66 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       baleOffsets.forEach(([ox, oz, yaw]) => {
         const bx = m.x + ox;
         const bz = m.z + oz;
-        if (roadEnvelope(bx, bz, visualPts, 10).distance < 8.5) return;
+        if (roadEnvelope(bx, bz, visualPts, 10).distance < 9.0) return;
         const bale = new THREE.Mesh(hayGeo, hayMat);
-        bale.position.set(bx, my + 1.15, bz);
+        bale.position.set(bx, sampleTerrainY(bx, bz) + 1.1, bz);
         bale.rotation.y = yaw;
         bale.castShadow = true;
         group.add(bale);
       });
 
-      // Split-rail wooden pasture fence bordering part of the meadow
-      const fenceGroup = new THREE.Group();
+      // Terrain-following split-rail wooden pasture fence bordering meadow
       const fenceAng = mIdx === 0 ? -0.42 : 0.35;
-      fenceGroup.position.set(m.x + (mIdx === 0 ? -7 : 5), my, m.z + (mIdx === 0 ? 11 : -11));
-      fenceGroup.rotation.y = fenceAng;
+      const fx0 = m.x + (mIdx === 0 ? -7 : 5);
+      const fz0 = m.z + (mIdx === 0 ? 11 : -11);
+      const postPts: THREE.Vector3[] = [];
       for (let f = 0; f < 5; f++) {
+        const localX = (f - 2) * 3.2;
+        const px = fx0 + Math.cos(fenceAng) * localX;
+        const pz = fz0 - Math.sin(fenceAng) * localX;
+        const py = sampleTerrainY(px, pz);
+        if (roadEnvelope(px, pz, visualPts, 8).distance < 8.5) continue;
         const post = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(0.18, 1.15, 0.18)),
+          trackGeo(new THREE.BoxGeometry(0.18, 1.35, 0.18)),
           fenceWoodMat,
         );
-        post.position.set((f - 2) * 3.2, 0.57, 0);
-        fenceGroup.add(post);
+        post.position.set(px, py + 0.45, pz);
+        post.rotation.y = fenceAng;
+        group.add(post);
+        postPts.push(new THREE.Vector3(px, py, pz));
       }
-      for (const ry of [0.42, 0.85]) {
-        const rail = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(13.2, 0.11, 0.09)),
-          fenceWoodMat,
-        );
-        rail.position.set(0, ry, 0.06);
-        fenceGroup.add(rail);
+      for (let p = 0; p < postPts.length - 1; p++) {
+        const a = postPts[p]!;
+        const b = postPts[p + 1]!;
+        const segLenF = a.distanceTo(b);
+        const segYaw = Math.atan2(a.z - b.z, b.x - a.x);
+        const segPitch = Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z));
+        for (const ry of [0.42, 0.85]) {
+          const rail = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(segLenF, 0.11, 0.09)),
+            fenceWoodMat,
+          );
+          rail.position.set((a.x + b.x) * 0.5, (a.y + b.y) * 0.5 + ry, (a.z + b.z) * 0.5);
+          rail.rotation.order = "YXZ";
+          rail.rotation.y = segYaw;
+          rail.rotation.z = segPitch;
+          group.add(rail);
+        }
       }
-      group.add(fenceGroup);
 
-      // Rustic timber forestry hut / hay shelter at meadow back edge
+      // Rustic timber forestry hut / hay shelter with stone foundation plinth
       const cabinX = m.x + (mIdx === 0 ? 9 : -8);
       const cabinZ = m.z + (mIdx === 0 ? -9 : 7);
-      if (roadEnvelope(cabinX, cabinZ, visualPts, 10).distance >= 10) {
+      if (roadEnvelope(cabinX, cabinZ, visualPts, 10).distance >= 10.5) {
+        const hy = sampleTerrainY(cabinX, cabinZ);
         const hut = new THREE.Group();
-        hut.position.set(cabinX, my, cabinZ);
+        hut.position.set(cabinX, hy, cabinZ);
         hut.rotation.y = mIdx === 0 ? -0.7 : 0.6;
+        const plinth = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(4.9, 1.8, 4.1)),
+          cabinPlinthMat,
+        );
+        plinth.position.y = -0.75;
         const walls = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.6, 2.6, 3.8)), fenceWoodMat);
         walls.position.y = 1.3;
         walls.castShadow = true;
@@ -3189,12 +3416,12 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
         );
         roof.position.y = 3.55;
         roof.rotation.y = Math.PI / 4;
-        hut.add(walls, roof);
+        hut.add(plinth, walls, roof);
         group.add(hut);
       }
     });
 
-    // Meadow wildflower tufts (InstancedMesh)
+    // Meadow wildflower tufts (InstancedMesh snapped to terrain)
     const flowerCount = 120;
     const flowerMesh = new THREE.InstancedMesh(
       trackGeo(new THREE.DodecahedronGeometry(0.24, 0)),
@@ -3211,8 +3438,8 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       const fx = m.x + Math.cos(ang) * rad;
       const fz = m.z + Math.sin(ang) * rad;
       const fEnv = roadEnvelope(fx, fz, visualPts, 12);
-      if (fEnv.distance < 7.5) continue;
-      fDummy.position.set(fx, fEnv.nearestY + 0.18, fz);
+      if (fEnv.distance < 8.5) continue;
+      fDummy.position.set(fx, sampleTerrainY(fx, fz) + 0.16, fz);
       fDummy.rotation.set(0, rand() * Math.PI, 0);
       fDummy.scale.set(1, 0.75, 1);
       fDummy.updateMatrix();
@@ -3226,14 +3453,14 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     flowerMesh.computeBoundingSphere();
     group.add(flowerMesh);
 
-    // Dense mixed forest (Conifers + Broadleaf deciduous oaks/beeches closely hugging the B-road outside meadows)
+    // Dense mixed forest (Conifers + Broadleaf oaks/beeches grounded to exact terrain height & spaced)
     const coniferCount = 155;
     const broadCount = 105;
     const trunkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x452c1e, roughness: 0.92 }));
     const foliageMat = trackMat(
       new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, flatShading: true }),
     );
-    const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.24, 0.38, 2.6, 6));
+    const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.24, 0.38, 2.8, 6));
     const conesL = new THREE.InstancedMesh(
       trackGeo(new THREE.ConeGeometry(1.9, 4.8, 7)),
       foliageMat,
@@ -3252,20 +3479,23 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       broadCount,
     );
     const tDummy = new THREE.Object3D();
+    const placedForestTrees: { x: number; z: number }[] = [];
     let cPlaced = 0;
     let bPlaced = 0;
     let tAttempts = 0;
-    while ((cPlaced < coniferCount || bPlaced < broadCount) && tAttempts < 2400) {
+    while ((cPlaced < coniferCount || bPlaced < broadCount) && tAttempts < 3200) {
       tAttempts++;
       const refSample = visualSamples[Math.floor(rand() * visualSamples.length)];
       const sideSign = rand() > 0.5 ? 1 : -1;
-      const lateral = (11.2 + rand() * 58) * sideSign;
+      const lateral = (11.5 + rand() * 58) * sideSign;
       const tx = refSample.position.x + refSample.side.x * lateral + (rand() - 0.5) * 8;
       const tz = refSample.position.z + refSample.side.z * lateral + (rand() - 0.5) * 8;
-      if (isInMeadow(tx, tz, 1.5)) continue;
-      if (roadEnvelope(tx, tz, visualPts, 14).distance < 10.2) continue;
+      if (isInMeadow(tx, tz, 1.8)) continue;
+      if (roadEnvelope(tx, tz, visualPts, 14).distance < 10.5) continue;
+      if (placedForestTrees.some((p) => (tx - p.x) ** 2 + (tz - p.z) ** 2 < 3.5 * 3.5)) continue;
+      placedForestTrees.push({ x: tx, z: tz });
       const scale = 0.82 + rand() * 0.72;
-      const baseY = refSample.position.y - 0.12;
+      const baseY = sampleTerrainY(tx, tz) - 0.22;
       if (cPlaced < coniferCount && (rand() > 0.42 || bPlaced >= broadCount)) {
         tDummy.position.set(tx, baseY + 1.3 * scale, tz);
         tDummy.rotation.set(0, rand() * Math.PI * 2, 0);
@@ -3392,9 +3622,9 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       const rx = refSample.position.x + refSample.side.x * sideSign * (9.5 + rand() * 24);
       const rz = refSample.position.z + refSample.side.z * sideSign * (9.5 + rand() * 24);
       if (isInMeadow(rx, rz, 0)) continue;
-      if (roadEnvelope(rx, rz, visualPts, 11).distance < 8.6) continue;
+      if (roadEnvelope(rx, rz, visualPts, 11).distance < 9.2) continue;
       const rs = 0.65 + rand() * 1.1;
-      tDummy.position.set(rx, refSample.position.y + 0.35 * rs, rz);
+      tDummy.position.set(rx, sampleTerrainY(rx, rz) + 0.1 * rs, rz);
       tDummy.rotation.set(rand(), rand(), rand());
       tDummy.scale.set(rs * 1.2, rs * 0.75, rs);
       tDummy.updateMatrix();
@@ -3426,6 +3656,8 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     let hPlaced = 0;
     let tPlaced = 0;
     let chPlaced = 0;
+    const placedMxHays: { x: number; z: number }[] = [];
+    const placedMxTires: { x: number; z: number }[] = [];
 
     for (let i = 4; i < samples.length - 4; i += 3) {
       const s = samples[i];
@@ -3434,11 +3666,10 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       if (sPlaced < 158 && i % 6 === 0) {
         for (const sideSign of [1, -1] as const) {
           if (sPlaced >= 160) break;
-          mxDummy.position.set(
-            s.position.x + s.side.x * sideSign * (roadHalfWidth + 1.05),
-            s.position.y + 0.65,
-            s.position.z + s.side.z * sideSign * (roadHalfWidth + 1.05),
-          );
+          const sx = s.position.x + s.side.x * sideSign * (roadHalfWidth + 1.0);
+          const sz = s.position.z + s.side.z * sideSign * (roadHalfWidth + 1.0);
+          if (roadEnvelope(sx, sz, visualPts, 9).distance < roadHalfWidth + 0.45) continue;
+          mxDummy.position.set(sx, s.position.y + 0.55, sz);
           mxDummy.rotation.set(0, 0, 0);
           mxDummy.scale.set(1, 1, 1);
           mxDummy.updateMatrix();
@@ -3448,43 +3679,51 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
         }
       }
       if (isTurn && hPlaced < 96) {
-        mxDummy.position.set(
-          s.position.x + s.side.x * outerSign * (roadHalfWidth + 1.55),
-          s.position.y + 0.42,
-          s.position.z + s.side.z * outerSign * (roadHalfWidth + 1.55),
-        );
-        mxDummy.rotation.set(0, Math.atan2(s.tangent.x, s.tangent.z) + Math.PI / 2, 0);
-        mxDummy.scale.set(1, 1, 1);
-        mxDummy.updateMatrix();
-        hayWalls.setMatrixAt(hPlaced, mxDummy.matrix);
-        hPlaced++;
+        const hx = s.position.x + s.side.x * outerSign * (roadHalfWidth + 1.55);
+        const hz = s.position.z + s.side.z * outerSign * (roadHalfWidth + 1.55);
+        if (
+          roadEnvelope(hx, hz, visualPts, 9).distance >= roadHalfWidth + 0.6 &&
+          !placedMxHays.some((p) => (hx - p.x) ** 2 + (hz - p.z) ** 2 < 2.6 * 2.6)
+        ) {
+          placedMxHays.push({ x: hx, z: hz });
+          mxDummy.position.set(hx, s.position.y + 0.38, hz);
+          mxDummy.rotation.set(0, Math.atan2(s.tangent.x, s.tangent.z) + Math.PI / 2, 0);
+          mxDummy.scale.set(1, 1, 1);
+          mxDummy.updateMatrix();
+          hayWalls.setMatrixAt(hPlaced, mxDummy.matrix);
+          hPlaced++;
+        }
       }
       if (isTurn && tPlaced < 72 && i % 6 === 0) {
-        mxDummy.position.set(
-          s.position.x - s.side.x * outerSign * (roadHalfWidth + 1.25),
-          s.position.y + 0.48,
-          s.position.z - s.side.z * outerSign * (roadHalfWidth + 1.25),
-        );
-        mxDummy.rotation.set(0, 0, 0);
-        mxDummy.scale.set(1, 1, 1);
-        mxDummy.updateMatrix();
-        tires.setMatrixAt(tPlaced, mxDummy.matrix);
-        tPlaced++;
+        const tx = s.position.x - s.side.x * outerSign * (roadHalfWidth + 1.25);
+        const tz = s.position.z - s.side.z * outerSign * (roadHalfWidth + 1.25);
+        if (
+          roadEnvelope(tx, tz, visualPts, 9).distance >= roadHalfWidth + 0.55 &&
+          !placedMxTires.some((p) => (tx - p.x) ** 2 + (tz - p.z) ** 2 < 2.2 * 2.2)
+        ) {
+          placedMxTires.push({ x: tx, z: tz });
+          mxDummy.position.set(tx, s.position.y + 0.44, tz);
+          mxDummy.rotation.set(0, 0, 0);
+          mxDummy.scale.set(1, 1, 1);
+          mxDummy.updateMatrix();
+          tires.setMatrixAt(tPlaced, mxDummy.matrix);
+          tPlaced++;
+        }
       }
       if (
         (Math.abs(s.signedCurvature) > 0.032 || s.position.y > 7.5) &&
         chPlaced < 12 &&
         i % 15 === 0
       ) {
-        const chev = new THREE.Mesh(chevGeo, chevMat);
-        chev.position.set(
-          s.position.x + s.side.x * outerSign * (roadHalfWidth + 2.3),
-          s.position.y + 1.5,
-          s.position.z + s.side.z * outerSign * (roadHalfWidth + 2.3),
-        );
-        chev.rotation.y = Math.atan2(s.side.x, s.side.z) + (outerSign > 0 ? Math.PI : 0);
-        group.add(chev);
-        chPlaced++;
+        const cx = s.position.x + s.side.x * outerSign * (roadHalfWidth + 2.3);
+        const cz = s.position.z + s.side.z * outerSign * (roadHalfWidth + 2.3);
+        if (roadEnvelope(cx, cz, visualPts, 9).distance >= roadHalfWidth + 1.2) {
+          const chev = new THREE.Mesh(chevGeo, chevMat);
+          chev.position.set(cx, s.position.y + 1.35, cz);
+          chev.rotation.y = Math.atan2(s.side.x, s.side.z) + (outerSign > 0 ? Math.PI : 0);
+          group.add(chev);
+          chPlaced++;
+        }
       }
     }
     stakes.count = sPlaced;
@@ -3497,15 +3736,20 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     });
     group.add(stakes, hayWalls, tires);
 
-    // Outdoor MX Team Paddock (tents & team haulers cleanly south of the start straight at z = +78)
+    // Outdoor MX Team Paddock (tents & team haulers on leveled gravel pads south of start straight)
     const mxCanopyColors = [0xf97316, 0x0ea5e9, 0xef4444, 0xeab308];
     const truckMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 }));
     const cabMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 }));
+    const padMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.94 }));
     [-38, -14, 12, 36].forEach((px, idx) => {
-      const pEnv = roadEnvelope(px, 78, visualPts, 14);
-      const py = pEnv.nearestY - 0.1;
+      if (roadEnvelope(px, 78, visualPts, 14).distance < 13) return;
+      const py = sampleTerrainY(px, 78);
+      const hy = sampleTerrainY(px, 83.2);
       const tent = new THREE.Group();
       tent.position.set(px, py, 78);
+      const pad = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(9.2, 2.2, 11.4)), padMat);
+      pad.position.set(0, -1.0, 2.4);
+      tent.add(pad);
       const roof = new THREE.Mesh(
         trackGeo(new THREE.ConeGeometry(4.4, 1.5, 4)),
         trackMat(
@@ -3517,19 +3761,19 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       tent.add(roof);
       for (const cx of [-2.4, 2.4]) {
         for (const cz of [-2.4, 2.4]) {
-          const leg = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 2.5, 0.14)), cabMat);
+          const leg = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 2.8, 0.14)), cabMat);
           leg.position.set(cx, 1.25, cz);
           tent.add(leg);
         }
       }
       const hauler = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(7.2, 2.8, 2.6)), truckMat);
-      hauler.position.set(0, 1.4, 5.2);
+      hauler.position.set(0, Math.max(0, hy - py) + 1.35, 5.2);
       hauler.castShadow = true;
       tent.add(hauler);
       group.add(tent);
     });
 
-    // Stadium MX Light Towers ringing the outdoor dirt bowl
+    // Stadium MX Light Towers grounded cleanly with concrete footings
     const mastMat = trackMat(
       new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.65 }),
     );
@@ -3541,25 +3785,31 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       [0, -72],
       [0, 88],
     ].forEach(([lx, lz]) => {
+      const ly = sampleTerrainY(lx, lz);
       const mast = new THREE.Group();
-      mast.position.set(lx, 0, lz);
-      const pole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.28, 0.42, 19, 8)), mastMat);
-      pole.position.y = 9.5;
+      mast.position.set(lx, ly, lz);
+      const footing = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.7, 2.2, 1.7)), padMat);
+      footing.position.y = -0.7;
+      const pole = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.28, 0.42, 19.5, 8)),
+        mastMat,
+      );
+      pole.position.y = 9.4;
       const head = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.2, 1.4, 0.8)), streetLampMat);
-      head.position.y = 19.2;
+      head.position.y = 19.3;
       head.lookAt(overviewCenter.x, 2, overviewCenter.z);
-      mast.add(pole, head);
+      mast.add(footing, pole, head);
       group.add(mast);
     });
 
-    // Surrounding pine trees & outdoor dirt-park boulders well outside the MX corridors
+    // Surrounding pine trees & outdoor dirt-park boulders snapped to terrain
     const trunkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x452c1e, roughness: 0.9 }));
     const foliageMat = trackMat(
       new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, flatShading: true }),
     );
     const treeCount = 95;
     const trunks = new THREE.InstancedMesh(
-      trackGeo(new THREE.CylinderGeometry(0.24, 0.38, 2.4, 6)),
+      trackGeo(new THREE.CylinderGeometry(0.24, 0.38, 2.6, 6)),
       trunkMat,
       treeCount,
     );
@@ -3573,25 +3823,30 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       foliageMat,
       treeCount,
     );
+    const placedMxTrees: { x: number; z: number }[] = [];
     let tPlacedMx = 0;
     let tAttemptsMx = 0;
-    while (tPlacedMx < treeCount && tAttemptsMx < 1200) {
+    while (tPlacedMx < treeCount && tAttemptsMx < 1600) {
       tAttemptsMx++;
       const ang = rand() * Math.PI * 2;
       const rad = 82 + rand() * 58;
       const tx = overviewCenter.x + Math.cos(ang) * rad;
       const tz = overviewCenter.z + Math.sin(ang) * rad;
+      if (tx > -52 && tx < 50 && tz > 70 && tz < 92) continue; // keep paddock clear
       if (roadEnvelope(tx, tz, visualPts, 20).distance < 18) continue;
+      if (placedMxTrees.some((p) => (tx - p.x) ** 2 + (tz - p.z) ** 2 < 4.0 * 4.0)) continue;
+      placedMxTrees.push({ x: tx, z: tz });
       const scale = 0.85 + rand() * 0.65;
-      mxDummy.position.set(tx, 1.2 * scale, tz);
+      const baseY = sampleTerrainY(tx, tz) - 0.22;
+      mxDummy.position.set(tx, baseY + 1.2 * scale, tz);
       mxDummy.rotation.set(0, rand() * Math.PI * 2, 0);
       mxDummy.scale.set(scale, scale, scale);
       mxDummy.updateMatrix();
       trunks.setMatrixAt(tPlacedMx, mxDummy.matrix);
-      mxDummy.position.set(tx, 3.6 * scale, tz);
+      mxDummy.position.set(tx, baseY + 3.6 * scale, tz);
       mxDummy.updateMatrix();
       conesL.setMatrixAt(tPlacedMx, mxDummy.matrix);
-      mxDummy.position.set(tx, 5.7 * scale, tz);
+      mxDummy.position.set(tx, baseY + 5.7 * scale, tz);
       mxDummy.updateMatrix();
       conesU.setMatrixAt(tPlacedMx, mxDummy.matrix);
       const tint = new THREE.Color(0x225831).offsetHSL(
@@ -3628,9 +3883,10 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       const sideSign = rand() > 0.5 ? 1 : -1;
       const rx = refSample.position.x + refSample.side.x * sideSign * (9.5 + rand() * 14);
       const rz = refSample.position.z + refSample.side.z * sideSign * (9.5 + rand() * 14);
-      if (roadEnvelope(rx, rz, visualPts, 14).distance < 8.5) continue;
+      if (rx > -52 && rx < 50 && rz > 70 && rz < 92) continue;
+      if (roadEnvelope(rx, rz, visualPts, 14).distance < 9.5) continue;
       const rs = 0.65 + rand() * 1.1;
-      mxDummy.position.set(rx, refSample.position.y + 0.35 * rs, rz);
+      mxDummy.position.set(rx, sampleTerrainY(rx, rz) + 0.1 * rs, rz);
       mxDummy.rotation.set(rand(), rand(), rand());
       mxDummy.scale.set(rs * 1.25, rs * 0.75, rs);
       mxDummy.updateMatrix();
@@ -3644,7 +3900,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
   } else {
     // Two-tier Alpine Pine Trees + Trackside Boulders + Nordic / Alpine / Hill Climb / Highway / Desert landmarks
     const treeCount =
-      track.archetype === "Desert Highway"
+      isAirport || track.archetype === "Desert Highway"
         ? 0
         : track.archetype === "Nordic Circle"
           ? 125
@@ -3677,26 +3933,23 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       const conesLower = new THREE.InstancedMesh(foliageGeo, foliageMat, treeCount);
       const conesUpper = new THREE.InstancedMesh(foliageTopGeo, foliageMat, treeCount);
       const dummy = new THREE.Object3D();
+      const placedOuterTrees: { x: number; z: number }[] = [];
       let placed = 0;
       let attempts = 0;
-      while (placed < treeCount && attempts < 850) {
+      while (placed < treeCount && attempts < 1400) {
         attempts++;
         const refSample = visualSamples[Math.floor(rand() * visualSamples.length)];
         const sideSign = rand() > 0.5 ? 1 : -1;
         const lateral = (35 + rand() * 38) * sideSign;
         const tx = refSample.position.x + refSample.side.x * lateral + (rand() - 0.5) * 10;
         const tz = refSample.position.z + refSample.side.z * lateral + (rand() - 0.5) * 10;
-        let tooClose = false;
-        for (let s = 0; s < visualSamples.length; s += 3) {
-          const sp = visualSamples[s].position;
-          if ((tx - sp.x) ** 2 + (tz - sp.z) ** 2 < (isHighway ? 30 : 32) ** 2) {
-            tooClose = true;
-            break;
-          }
+        if (roadEnvelope(tx, tz, visualPts, isHighway ? 32 : 24).distance < (isHighway ? 30 : 21)) {
+          continue;
         }
-        if (tooClose) continue;
+        if (placedOuterTrees.some((p) => (tx - p.x) ** 2 + (tz - p.z) ** 2 < 4.4 * 4.4)) continue;
+        placedOuterTrees.push({ x: tx, z: tz });
         const scale = 0.85 + rand() * 0.65;
-        const baseY = refSample.position.y - 0.1;
+        const baseY = sampleTerrainY(tx, tz) - 0.25;
         dummy.position.set(tx, baseY + 1.2 * scale, tz);
         dummy.rotation.set(0, rand() * Math.PI * 2, 0);
         dummy.scale.set(scale, scale, scale);
@@ -3799,15 +4052,15 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
         deck.position.set(0, 8.2, 0);
         deck.castShadow = true;
         const pierL = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(1.4, 8.2, 5.2)),
+          trackGeo(new THREE.BoxGeometry(1.4, 10.6, 5.2)),
           bridgeConcreteMat,
         );
-        pierL.position.set(22, 4.1, 0);
+        pierL.position.set(22, 2.9, 0);
         const pierR = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(1.4, 8.2, 5.2)),
+          trackGeo(new THREE.BoxGeometry(1.4, 10.6, 5.2)),
           bridgeConcreteMat,
         );
-        pierR.position.set(-22, 4.1, 0);
+        pierR.position.set(-22, 2.9, 0);
         const pierMid = new THREE.Mesh(
           trackGeo(new THREE.BoxGeometry(0.9, 8.2, 4.6)),
           bridgeConcreteMat,
@@ -3822,29 +4075,41 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
         const turbMat = trackMat(
           new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45, metalness: 0.15 }),
         );
+        const turbPadMat = trackMat(
+          new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 }),
+        );
         for (let w = 0; w < 6; w++) {
           const ref = visualSamples[Math.floor(((w + 0.5) / 6) * (visualSamples.length - 1))];
           const sideSign = w % 2 === 0 ? 1 : -1;
           const wx = ref.position.x + ref.side.x * sideSign * (55 + (w % 3) * 18);
           const wz = ref.position.z + ref.side.z * sideSign * (55 + (w % 3) * 18);
+          const wy = sampleTerrainY(wx, wz);
+          const turbGroup = new THREE.Group();
+          turbGroup.position.set(wx, wy, wz);
+          const pad = new THREE.Mesh(
+            trackGeo(new THREE.CylinderGeometry(2.6, 3.0, 1.8, 8)),
+            turbPadMat,
+          );
+          pad.position.y = -0.35;
           const tower = new THREE.Mesh(
             trackGeo(new THREE.CylinderGeometry(0.65, 1.35, 34, 10)),
             turbMat,
           );
-          tower.position.set(wx, 17, wz);
+          tower.position.set(0, 17, 0);
           const hub = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.6, 1.6, 3.2)), turbMat);
-          hub.position.set(wx, 34.2, wz);
-          group.add(tower, hub);
+          hub.position.set(0, 34.2, 0);
+          turbGroup.add(pad, tower, hub);
           for (let b = 0; b < 3; b++) {
             const blade = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.65, 13, 0.22)), turbMat);
             const ang = (b * Math.PI * 2) / 3 + w * 0.4;
-            blade.position.set(wx + Math.sin(ang) * 6.5, 34.2 + Math.cos(ang) * 6.5, wz + 1.5);
+            blade.position.set(Math.sin(ang) * 6.5, 34.2 + Math.cos(ang) * 6.5, 1.5);
             blade.rotation.z = -ang;
-            group.add(blade);
+            turbGroup.add(blade);
           }
+          group.add(turbGroup);
         }
       } else {
-        // Red Sandstone Desert Mesas + Saguaro Cacti along extended desert highway
+        // Red Sandstone Desert Mesas + Saguaro Cacti grounded cleanly on desert terrain
         const mesaMat = trackMat(
           new THREE.MeshStandardMaterial({ color: 0x9c5533, roughness: 0.94 }),
         );
@@ -3859,12 +4124,11 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
             visualSamples[Math.floor(((mIdx + 0.5) / mesaCount) * (visualSamples.length - 1))];
           const sideSign = mIdx % 2 === 0 ? 1 : -1;
           const lat = (74 + (mIdx % 4) * 28) * sideSign;
+          const mx = ref.position.x + ref.side.x * lat;
+          const mz = ref.position.z + ref.side.z * lat;
           const sc = 0.85 + (mIdx % 3) * 0.45;
-          dummy.position.set(
-            ref.position.x + ref.side.x * lat,
-            8 * sc,
-            ref.position.z + ref.side.z * lat,
-          );
+          const my = sampleTerrainY(mx, mz) - 1.6;
+          dummy.position.set(mx, my + 8.5 * sc, mz);
           dummy.rotation.set(0, mIdx * 0.9, 0);
           dummy.scale.set(sc * 1.3, sc, sc * 0.92);
           dummy.updateMatrix();
@@ -3894,12 +4158,13 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
           const sc = 0.75 + (cIdx % 4) * 0.24;
           const cx = ref.position.x + ref.side.x * lat;
           const cz = ref.position.z + ref.side.z * lat;
-          dummy.position.set(cx, 2.2 * sc, cz);
+          const cy = sampleTerrainY(cx, cz) - 0.15;
+          dummy.position.set(cx, cy + 2.2 * sc, cz);
           dummy.rotation.set(0, cIdx, 0);
           dummy.scale.set(sc, sc, sc);
           dummy.updateMatrix();
           cacti.setMatrixAt(cIdx, dummy.matrix);
-          dummy.position.set(cx, 2.7 * sc, cz);
+          dummy.position.set(cx, cy + 2.7 * sc, cz);
           dummy.updateMatrix();
           cactusArms.setMatrixAt(cIdx, dummy.matrix);
         }
@@ -3951,7 +4216,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
         }
         if (close) continue;
         const rs = 0.65 + rand() * 1.1;
-        dummy.position.set(rx, refSample.position.y + 0.35 * rs, rz);
+        dummy.position.set(rx, sampleTerrainY(rx, rz) + 0.1 * rs, rz);
         dummy.rotation.set(rand(), rand(), rand());
         dummy.scale.set(rs * 1.2, rs * 0.75, rs);
         dummy.updateMatrix();
@@ -3998,6 +4263,9 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       const cabinRoof = trackMat(
         new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65 }),
       );
+      const plinthMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 }),
+      );
       [
         [-36, 22],
         [44, -22],
@@ -4005,7 +4273,9 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       ].forEach(([cx, cz]) => {
         if (roadEnvelope(cx, cz, visualPts, 16).distance < 13) return;
         const cabin = new THREE.Group();
-        cabin.position.set(cx, 0, cz);
+        cabin.position.set(cx, sampleTerrainY(cx, cz), cz);
+        const plinth = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(6.0, 2.2, 5.2)), plinthMat);
+        plinth.position.y = -0.9;
         const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.6, 3.2, 4.8)), cabinWood);
         body.position.y = 1.6;
         const win = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.2, 1.1, 4.95)), windowGlowMat);
@@ -4013,13 +4283,13 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
         const roof = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(4.4, 2.4, 4)), cabinRoof);
         roof.position.y = 4.3;
         roof.rotation.y = Math.PI / 4;
-        cabin.add(body, win, roof);
+        cabin.add(plinth, body, win, roof);
         group.add(cabin);
       });
     }
 
     if (isAlpine) {
-      // Stone viaduct parapet blocks along elevated alpine bridge sections & hairpin chevrons
+      // Stone viaduct parapet blocks along elevated alpine bridge sections
       const parapetMesh = new THREE.InstancedMesh(
         trackGeo(new THREE.BoxGeometry(0.45, 0.9, 2.2)),
         trackMat(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88 })),
@@ -4050,7 +4320,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       group.add(parapetMesh);
     }
 
-    if (isAlpine || isHillClimb || track.archetype === "Twisty Road") {
+    if (isAlpine || track.archetype === "Twisty Road") {
       const chevMat = trackMat(
         new THREE.MeshBasicMaterial({ map: trackTex(createChevronSignTexture()) }),
       );
@@ -4058,14 +4328,13 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       let chCnt = 0;
       for (let i = 8; i < visualSamples.length - 8 && chCnt < 10; i += 16) {
         const s = visualSamples[i];
-        if (Math.abs(s.signedCurvature) < (isHillClimb ? 0.008 : 0.022)) continue;
+        if (Math.abs(s.signedCurvature) < 0.022) continue;
         const outerSign = s.signedCurvature > 0 ? -1 : 1;
+        const cx = s.position.x + s.side.x * outerSign * (roadHalfWidth + 1.5);
+        const cz = s.position.z + s.side.z * outerSign * (roadHalfWidth + 1.5);
+        if (roadEnvelope(cx, cz, visualPts, 9).distance < roadHalfWidth + 0.7) continue;
         const chev = new THREE.Mesh(chevGeo, chevMat);
-        chev.position.set(
-          s.position.x + s.side.x * outerSign * (roadHalfWidth + 1.5),
-          s.position.y + 1.5,
-          s.position.z + s.side.z * outerSign * (roadHalfWidth + 1.5),
-        );
+        chev.position.set(cx, s.position.y + 1.5, cz);
         chev.rotation.y = Math.atan2(s.side.x, s.side.z) + (outerSign > 0 ? Math.PI : 0);
         group.add(chev);
         chCnt++;
@@ -4073,10 +4342,18 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     }
 
     if (isHillClimb) {
-      // Mountain summit chalet & weather/timing mast near finish peak
+      // Mountain summit chalet seated on stone foundation plinth near finish peak
       const peak = samples[samples.length - 1];
+      const cx = peak.position.x - peak.side.x * (roadHalfWidth + 9.2);
+      const cz = peak.position.z - peak.side.z * (roadHalfWidth + 9.2);
+      const cy = sampleTerrainY(cx, cz);
       const chalet = new THREE.Group();
-      chalet.position.copy(peak.position).addScaledVector(peak.side, -(roadHalfWidth + 7.5));
+      chalet.position.set(cx, cy, cz);
+      const plinth = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(7.2, 4.2, 5.8)),
+        trackMat(new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 })),
+      );
+      plinth.position.y = -1.9;
       const base = new THREE.Mesh(
         trackGeo(new THREE.BoxGeometry(6.8, 3.6, 5.4)),
         trackMat(new THREE.MeshStandardMaterial({ color: 0x6b4b32, roughness: 0.85 })),
@@ -4090,11 +4367,11 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       );
       roof.position.y = 4.9;
       roof.rotation.y = Math.PI / 4;
-      chalet.add(base, win, roof);
+      chalet.add(plinth, base, win, roof);
       group.add(chalet);
     }
 
-    if (track.category === "Drag") {
+    if (isDragStrip) {
       // Orange safety cones marking finish braking runoff zone
       const dCone = new THREE.InstancedMesh(
         trackGeo(new THREE.ConeGeometry(0.32, 0.85, 8)),
@@ -4139,11 +4416,18 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       const f = 0.03 + (i / poleCount) * 0.94;
       const s = visualSamples[Math.floor(f * (visualSamples.length - 1))];
       const sideSign = isHighway ? -1 : i % 2 === 0 ? 1 : -1;
-      const latDist = isHighway ? roadHalfWidth + 1.15 : roadHalfWidth + 1.8;
+      // Mount Tokyo lamps directly onto the viaduct rail & City lamps onto sidewalk curb
+      const latDist = isHighway
+        ? roadHalfWidth + 1.15
+        : isNeonTokyo
+          ? roadHalfWidth + 0.94
+          : isCity
+            ? roadHalfWidth + 1.65
+            : roadHalfWidth + 1.8;
       const px = s.position.x + s.side.x * sideSign * latDist;
       const pz = s.position.z + s.side.z * sideSign * latDist;
-      const py = s.position.y;
-      const poleH = isHighway ? 8.2 : 6.2;
+      const py = isNeonTokyo ? s.position.y + 0.54 : isCity ? s.position.y + 0.12 : s.position.y;
+      const poleH = isHighway ? 8.2 : isNeonTokyo ? 5.6 : 6.2;
       const yaw = Math.atan2(s.side.x, s.side.z) + (sideSign > 0 ? Math.PI : 0);
       dummy.position.set(px, py + poleH * 0.5, pz);
       dummy.rotation.set(0, yaw, 0);
@@ -4190,7 +4474,7 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55, metalness: 0.4 }),
     );
 
-    const standGeo = trackGeo(new THREE.BoxGeometry(18, 2.2, 6.2));
+    const standGeo = trackGeo(new THREE.BoxGeometry(18, 3.6, 6.2));
     const tier1Geo = trackGeo(new THREE.BoxGeometry(17.6, 1.4, 4.4));
     const tier2Geo = trackGeo(new THREE.BoxGeometry(17.6, 1.4, 2.4));
     const roofGeo = trackGeo(new THREE.BoxGeometry(18.6, 0.45, 7.2));
@@ -4202,16 +4486,20 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     ];
     standIdxs.forEach((idx, i) => {
       const s = samples[idx];
-      const stand = new THREE.Group();
       const sideSign = i % 2 === 0 ? 1 : -1;
-      stand.position.copy(s.position).addScaledVector(s.side, sideSign * (roadHalfWidth + 8.5));
+      const sx = s.position.x + s.side.x * sideSign * (roadHalfWidth + 8.5);
+      const sz = s.position.z + s.side.z * sideSign * (roadHalfWidth + 8.5);
+      if (!isAirport && roadEnvelope(sx, sz, visualPts, 14).distance < roadHalfWidth + 5.2) return;
+      const sy = isAirport ? 0.08 : sampleTerrainY(sx, sz);
+      const stand = new THREE.Group();
+      stand.position.set(sx, sy, sz);
       const basis = new THREE.Matrix4().makeBasis(s.side, worldUp, s.tangent);
       stand.quaternion.setFromRotationMatrix(basis);
       if (sideSign < 0) stand.rotateY(Math.PI);
       stand.rotateY(Math.PI / 2);
 
       const base = new THREE.Mesh(standGeo, standMat);
-      base.position.y = 1.1;
+      base.position.y = 0.4;
       const t1 = new THREE.Mesh(tier1Geo, tierMat);
       t1.position.set(0, 2.8, 0.7);
       const t2 = new THREE.Mesh(tier2Geo, tierMat);
@@ -4224,45 +4512,48 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
 
     // Race Control Tower + Pit Garage Complex opposite the start straight
     const towerSample = samples[Math.floor(samples.length * 0.05)];
-    const complex = new THREE.Group();
-    complex.position
-      .copy(towerSample.position)
-      .addScaledVector(towerSample.side, -(roadHalfWidth + 11.5));
-    const cBasis = new THREE.Matrix4().makeBasis(towerSample.side, worldUp, towerSample.tangent);
-    complex.quaternion.setFromRotationMatrix(cBasis);
+    const tx = towerSample.position.x - towerSample.side.x * (roadHalfWidth + 11.5);
+    const tz = towerSample.position.z - towerSample.side.z * (roadHalfWidth + 11.5);
+    if (isAirport || roadEnvelope(tx, tz, visualPts, 16).distance >= roadHalfWidth + 6.0) {
+      const complex = new THREE.Group();
+      complex.position.set(tx, isAirport ? 0.08 : sampleTerrainY(tx, tz), tz);
+      const cBasis = new THREE.Matrix4().makeBasis(towerSample.side, worldUp, towerSample.tangent);
+      complex.quaternion.setFromRotationMatrix(cBasis);
 
-    const pitBox = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(8, 3.8, 22)), standMat);
-    pitBox.position.set(0, 1.9, 0);
-    pitBox.castShadow = true;
-    complex.add(pitBox);
+      const pitBox = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(8, 4.8, 22)), standMat);
+      pitBox.position.set(0, 1.4, 0);
+      pitBox.castShadow = true;
+      complex.add(pitBox);
 
-    // 4 Pit Garage shutter doors facing track
-    for (let g = 0; g < 4; g++) {
-      const door = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.2, 2.6, 3.8)), garageDoorMat);
-      door.position.set(4.05, 1.3, -7.5 + g * 5);
-      complex.add(door);
+      for (let g = 0; g < 4; g++) {
+        const door = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.2, 2.6, 3.8)), garageDoorMat);
+        door.position.set(4.05, 1.3, -7.5 + g * 5);
+        complex.add(door);
+      }
+
+      const towerCore = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.5, 12.6, 5.5)), standMat);
+      towerCore.position.set(-1.5, 5.7, -14);
+      towerCore.castShadow = true;
+      const towerDeck = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(7.2, 2.2, 7.2)),
+        windowGlowMat,
+      );
+      towerDeck.position.set(-1.5, 11.2, -14);
+      const towerCap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(7.8, 0.5, 7.8)), roofMat);
+      towerCap.position.set(-1.5, 12.5, -14);
+      complex.add(towerCore, towerDeck, towerCap);
+      group.add(complex);
     }
-
-    // Tall Race Control Tower
-    const towerCore = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.5, 12, 5.5)), standMat);
-    towerCore.position.set(-1.5, 6.0, -14);
-    towerCore.castShadow = true;
-    const towerDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(7.2, 2.2, 7.2)), windowGlowMat);
-    towerDeck.position.set(-1.5, 11.2, -14);
-    const towerCap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(7.8, 0.5, 7.8)), roofMat);
-    towerCap.position.set(-1.5, 12.5, -14);
-    complex.add(towerCore, towerDeck, towerCap);
-    group.add(complex);
   }
 
   const boardPostMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 }),
   );
-  // Sponsor Billboards on Circuits, Drag Strips, Urban streets & MX Park (never on Forest/Alpine/Nordic/Hill Climb nature roads!)
-  if (isCircuitOrDrag || isCity || isUrban || isMotocross) {
+  // Sponsor Billboards on Circuits, Drag Strips & MX Park (omitted on City Streets / Tokyo viaduct where sidewalks/towers live)
+  if (isCircuitOrDrag || isMotocross) {
     const billboardTex = trackTex(
       createBillboardTexture(
-        isMotocross ? "MOTOCROSS · MX" : "TOP DRIVERS",
+        isMotocross ? "MOTOCROSS · MX" : isDragStrip ? "AIRPORT DRAG" : "TOP DRIVERS",
         isMotocross ? "#F97316" : "#F59E0B",
       ),
     );
@@ -4270,41 +4561,45 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
       new THREE.MeshStandardMaterial({ map: billboardTex, roughness: 0.45, metalness: 0.1 }),
     );
     const boardGeo = trackGeo(new THREE.BoxGeometry(7.2, 2.6, 0.3));
-    const boardPostGeo = trackGeo(new THREE.BoxGeometry(0.25, 2.8, 0.25));
+    const boardPostGeo = trackGeo(new THREE.BoxGeometry(0.25, 4.4, 0.25));
 
     [0.16, 0.48, 0.78].forEach((frac, i) => {
       const s = samples[Math.floor(frac * (samples.length - 1))];
       const sideSign = i % 2 === 0 ? -1 : 1;
+      const bx = s.position.x + s.side.x * sideSign * (roadHalfWidth + 4.4);
+      const bz = s.position.z + s.side.z * sideSign * (roadHalfWidth + 4.4);
+      if (roadEnvelope(bx, bz, visualPts, 10).distance < roadHalfWidth + 2.8) return;
+      const groundY = isAirport ? 0.08 : Math.min(s.position.y, sampleTerrainY(bx, bz));
       const bGroup = new THREE.Group();
-      bGroup.position.copy(s.position).addScaledVector(s.side, sideSign * (roadHalfWidth + 4.4));
+      bGroup.position.set(bx, groundY, bz);
       const basis = new THREE.Matrix4().makeBasis(s.side, worldUp, s.tangent);
       bGroup.quaternion.setFromRotationMatrix(basis);
       bGroup.rotateY(sideSign > 0 ? -Math.PI / 2.6 : Math.PI / 2.6);
 
+      const postTop = Math.max(2.6, s.position.y - groundY + 2.6);
       const p1 = new THREE.Mesh(boardPostGeo, boardPostMat);
-      p1.position.set(-2.4, 1.4, 0);
+      p1.position.set(-2.4, postTop - 2.1, 0);
       const p2 = new THREE.Mesh(boardPostGeo, boardPostMat);
-      p2.position.set(2.4, 1.4, 0);
+      p2.position.set(2.4, postTop - 2.1, 0);
       const panel = new THREE.Mesh(boardGeo, billboardMat);
-      panel.position.set(0, 2.7, 0);
+      panel.position.set(0, postTop, 0);
       bGroup.add(p1, p2, panel);
       group.add(bGroup);
     });
   }
   // Trackside Braking / Distance Marker Boards
   if (isCircuitOrDrag || track.archetype === "Twisty Road" || track.archetype === "Tokyo Loop") {
-    const markerSpecs: [number, string][] =
-      track.category === "Drag"
-        ? [
-            [0.25, "100M"],
-            [0.5, "200M"],
-            [0.75, "300M"],
-          ]
-        : [
-            [0.32, "150M"],
-            [0.64, "100M"],
-            [0.88, "50M"],
-          ];
+    const markerSpecs: [number, string][] = isDragStrip
+      ? [
+          [0.25, "100M"],
+          [0.5, "200M"],
+          [0.75, "300M"],
+        ]
+      : [
+          [0.32, "150M"],
+          [0.64, "100M"],
+          [0.88, "50M"],
+        ];
     const mBoardGeo = trackGeo(new THREE.BoxGeometry(1.5, 1.1, 0.14));
     const mPostGeo = trackGeo(new THREE.BoxGeometry(0.12, 1.3, 0.12));
     markerSpecs.forEach(([frac, label], idx) => {
@@ -4603,7 +4898,6 @@ export function buildTrack3D(track: Track): BuiltTrack3D {
     isCity,
     isNeonTokyo,
     isMotocross,
-    updateCameraOcclusion: updateCityOcclusion,
     sampleAtProgress,
     getCurvatureAtProgress,
     stampTireMark,
