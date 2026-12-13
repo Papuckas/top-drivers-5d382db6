@@ -883,9 +883,18 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           } else if (track3D.isCity) {
             _desiredCamPos
               .copy(_pPos)
-              .addScaledVector(_sideVec, 16.5 * Math.min(zoom, 1.45))
-              .addScaledVector(_pFwd, 11 * Math.min(zoom, 1.45))
-              .addScaledVector(_worldUp, 16.5 * zoom);
+              .addScaledVector(_sideVec, 15.0 * Math.min(zoom, 1.45))
+              .addScaledVector(_pFwd, 10.5 * Math.min(zoom, 1.45))
+              .addScaledVector(_worldUp, 21.5 * zoom);
+            _desiredCamPos.y = Math.max(_desiredCamPos.y, _pPos.y + 18.0);
+            _desiredLookAt.copy(_pPos).addScaledVector(_pFwd, 4.5).addScaledVector(_worldUp, 1.1);
+          } else if (track3D.isNeonTokyo) {
+            _desiredCamPos
+              .copy(_pPos)
+              .addScaledVector(_sideVec, 20.5 * Math.min(zoom, 1.45))
+              .addScaledVector(_pFwd, 11.5 * Math.min(zoom, 1.45))
+              .addScaledVector(_worldUp, 18.5 * zoom);
+            _desiredCamPos.y = Math.max(_desiredCamPos.y, _pPos.y + 15.0);
             _desiredLookAt.copy(_pPos).addScaledVector(_pFwd, 4.5).addScaledVector(_worldUp, 1.1);
           } else if (track3D.isMotocross) {
             _desiredCamPos
@@ -955,7 +964,6 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
           _currentLookAt.z = THREE.MathUtils.damp(_currentLookAt.z, _desiredLookAt.z, 8, dt);
         }
         camera.lookAt(_currentLookAt);
-        track3D.updateCameraOcclusion?.(camera.position, _pPos);
 
         const uiMinMs = 1000 / Math.min(24, state.settings.fps);
         if (now - state.lastUiSyncMs >= uiMinMs) {
