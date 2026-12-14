@@ -198,4 +198,73 @@ describe("3D Car Visual DNA & Hero models", () => {
       rig.dispose();
     }
   });
+
+  it("has zero wheel-to-body clipping and grounded tires across all silhouettes", async () => {
+    const THREE = await import("three");
+    const { CAR_VISUAL_PRESET_OPTIONS } = await import("@/game/engine/race3d/carVisualDna");
+    const presets = CAR_VISUAL_PRESET_OPTIONS.filter((o) => o.id !== "auto");
+    const violations: string[] = [];
+
+    for (const preset of presets) {
+      for (const clearance of ["Low", "Medium", "High"] as const) {
+        const testCar = makeCustomCar({
+          make: preset.id === "hero_911" ? "Porsche" : "Test",
+          model: preset.labelSk,
+          groundClearance: clearance,
+          tyreType:
+            preset.id.includes("gwagon") || preset.id.includes("truck")
+              ? "Off-Road"
+              : "Performance",
+          visualPreset: preset.id,
+        });
+        const rig = createCarModel3D(testCar, false);
+        rig.root.updateMatrixWorld(true);
+
+        const wheelZones: { cx: number; cy: number; cz: number; r: number; hw: number }[] = [];
+        for (const wg of rig.wheels) {
+          const box = new THREE.Box3().setFromObject(wg);
+          const center = box.getCenter(new THREE.Vector3());
+          const size = box.getSize(new THREE.Vector3());
+          const r = size.y * 0.5;
+          const hw = size.x * 0.5;
+          wheelZones.push({ cx: center.x, cy: center.y, cz: center.z, r, hw });
+          if (box.min.y < -0.02 || box.min.y > 0.03) {
+            violations.push(`${preset.id}(${clearance}) tire minY=${box.min.y.toFixed(3)}`);
+          }
+        }
+
+        const v = new THREE.Vector3();
+        rig.chassisGroup.traverse((obj) => {
+          if (!(obj instanceof THREE.Mesh)) return;
+          if (!obj.visible || (obj.parent && !obj.parent.visible)) return;
+          const geo = obj.geometry;
+          if (!geo || !geo.attributes.position) return;
+          const pos = geo.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+            if (v.y < -0.01) {
+              violations.push(`${preset.id}(${clearance}) chassis vertex y=${v.y.toFixed(3)}`);
+              break;
+            }
+            for (const w of wheelZones) {
+              if (Math.abs(v.x - w.cx) < w.hw * 0.94) {
+                const radial = Math.hypot(v.z - w.cz, v.y - w.cy);
+                if (radial < w.r * 0.94) {
+                  const key = `${preset.id}(${clearance}) r=${radial.toFixed(2)} y=${v.y.toFixed(2)} z=${v.z.toFixed(2)} x=${v.x.toFixed(2)}`;
+                  if (!violations.some((m) => m.startsWith(`${preset.id}(${clearance})`))) {
+                    violations.push(key);
+                  }
+                  break;
+                }
+              }
+            }
+          }
+        });
+
+        rig.dispose();
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
 });
