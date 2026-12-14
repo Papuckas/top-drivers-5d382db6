@@ -17,6 +17,7 @@ import {
   Lock,
 } from "lucide-react";
 import { CarCard } from "../components/CarCard";
+import { Car3DPreview } from "../components/Car3DPreview";
 import { CarFilterBar } from "../components/CarFilterBar";
 import {
   CarFilterState,
@@ -950,10 +951,16 @@ export const AdminPage: React.FC = () => {
             </div>
           </form>
 
-          {/* Live Card Preview */}
-          <div className="lg:col-span-4 space-y-3">
-            <div className="text-xs font-medium text-slate-400">Živý náhľad karty</div>
-            <CarCard car={previewCar} settings={profile.settings} />
+          {/* Live 3D & Card Preview */}
+          <div className="lg:col-span-4 space-y-4">
+            <div className="space-y-1.5">
+              <div className="text-xs font-medium text-slate-400">Živý 3D náhľad vozidla</div>
+              <Car3DPreview car={previewCar} heightClass="h-60" />
+            </div>
+            <div className="space-y-1.5">
+              <div className="text-xs font-medium text-slate-400">Živý náhľad karty</div>
+              <CarCard car={previewCar} settings={profile.settings} />
+            </div>
             <p className="text-xs text-slate-400 leading-relaxed">
               Všetky pridané vozidlá sa okamžite objavia v Obchode (balíčkoch kariet), v tíme
               súperov v Random Race a ak zaškrtneš možnosť nižšie, pribudnú rovno aj do tvojej
