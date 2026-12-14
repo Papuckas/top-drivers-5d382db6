@@ -614,8 +614,8 @@ export function resolveCarVisualDna(car: CarSpec): ResolvedCarDna {
     length = 4.08;
     width = 1.88;
   } else if (silhouette === "hero_gwagon_6x6") {
-    length = 5.28;
-    width = 2.16;
+    length = 5.38;
+    width = 2.18;
   } else if (silhouette === "hero_hummer") {
     length = 4.86;
     width = 2.22;
@@ -680,7 +680,7 @@ export function resolveCarVisualDna(car: CarSpec): ResolvedCarDna {
   const clearanceY = getBaseClearance(car.groundClearance, silhouette, car.bodyType);
 
   const isOffroadTire = tireStyle === "offroad" || tireStyle === "all_surface";
-  let wheelRadius = 0.34;
+  let wheelRadius = 0.325;
   if (
     silhouette === "hero_gwagon" ||
     silhouette === "hero_gwagon_6x6" ||
@@ -691,21 +691,21 @@ export function resolveCarVisualDna(car: CarSpec): ResolvedCarDna {
     silhouette === "pickup_classic" ||
     silhouette === "crossover_suv"
   ) {
-    wheelRadius = silhouette === "hero_gwagon_6x6" || silhouette === "trophy_truck" ? 0.47 : 0.43;
+    wheelRadius = silhouette === "hero_gwagon_6x6" || silhouette === "trophy_truck" ? 0.44 : 0.4;
   } else if (silhouette === "micro_city" || silhouette === "hero_beetle") {
-    wheelRadius = 0.3;
+    wheelRadius = 0.295;
   } else if (rqTier === "budget") {
-    wheelRadius = 0.31;
+    wheelRadius = 0.305;
   } else if (rqTier === "elite") {
-    wheelRadius = 0.36;
+    wheelRadius = 0.34;
   }
 
   if (hasOffroadKit && isOffroadTire) {
-    wheelRadius += 0.03;
+    wheelRadius += 0.025;
   }
-  // Keep tire radius safely below hood/fender when car has Low ground clearance (e.g., low offroad Porsche!)
+  // Keep tire radius well-proportioned when car has Low ground clearance (e.g., low offroad Porsche!)
   if (car.groundClearance === "Low") {
-    wheelRadius = Math.min(wheelRadius, 0.35);
+    wheelRadius = Math.min(wheelRadius, 0.34);
   }
 
   let wheelWidth = rqTier === "budget" ? 0.21 : rqTier === "elite" ? 0.34 : 0.26;
