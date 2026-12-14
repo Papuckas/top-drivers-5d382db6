@@ -5,6 +5,7 @@ import type { CarSpec, CarVisualPresetId } from "../types/game";
 import { useGame } from "../state/gameContext";
 import { RARITY_ORDER } from "../data/cars";
 import { CAR_VISUAL_PRESET_OPTIONS, resolveCarVisualDna } from "../engine/race3d/carVisualDna";
+import { Car3DPreview } from "./Car3DPreview";
 
 export function CarEditorModal({ car, onClose }: { car: CarSpec; onClose: () => void }) {
   const { authUser, updateCarSpec } = useGame();
@@ -116,119 +117,122 @@ export function CarEditorModal({ car, onClose }: { car: CarSpec; onClose: () => 
             <X />
           </Button>
         </header>
-        <div className="grid grid-cols-2 gap-4 overflow-y-auto p-5 sm:grid-cols-3">
-          {(["make", "model"] as const).map((key) => (
-            <label key={key} className="text-xs">
-              {key === "make" ? "Značka" : "Model"}
-              <input
-                required
-                className={inputClass}
-                value={draft[key]}
-                onChange={(e) => patch(key, e.target.value)}
-              />
-            </label>
-          ))}
-          {numbers.map(({ key, label, value, factor = 1 }) => (
-            <label key={key} className="text-xs">
-              {label}
-              <input
-                required
-                min="0.01"
-                type="number"
-                step="any"
-                className={inputClass}
-                value={Number(value.toFixed(3))}
-                onChange={(e) => patch(key, Number(e.target.value) / factor)}
-              />
-            </label>
-          ))}
-          {choices.map(({ key, label, values }) => (
-            <label key={key} className="text-xs">
-              {label}
+        <div className="overflow-y-auto p-5 space-y-4">
+          <Car3DPreview car={draft} heightClass="h-52" />
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            {(["make", "model"] as const).map((key) => (
+              <label key={key} className="text-xs">
+                {key === "make" ? "Značka" : "Model"}
+                <input
+                  required
+                  className={inputClass}
+                  value={draft[key]}
+                  onChange={(e) => patch(key, e.target.value)}
+                />
+              </label>
+            ))}
+            {numbers.map(({ key, label, value, factor = 1 }) => (
+              <label key={key} className="text-xs">
+                {label}
+                <input
+                  required
+                  min="0.01"
+                  type="number"
+                  step="any"
+                  className={inputClass}
+                  value={Number(value.toFixed(3))}
+                  onChange={(e) => patch(key, Number(e.target.value) / factor)}
+                />
+              </label>
+            ))}
+            {choices.map(({ key, label, values }) => (
+              <label key={key} className="text-xs">
+                {label}
+                <select
+                  className={inputClass}
+                  value={String(draft[key])}
+                  onChange={(e) => patch(key, e.target.value as CarSpec[typeof key])}
+                >
+                  {values.map((value) => (
+                    <option key={value}>{value}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            <label className="col-span-2 text-xs sm:col-span-2">
+              3D Vizuálny štýl
               <select
                 className={inputClass}
-                value={String(draft[key])}
-                onChange={(e) => patch(key, e.target.value as CarSpec[typeof key])}
+                value={draft.visualPreset ?? "auto"}
+                onChange={(e) => {
+                  const val = e.target.value as CarVisualPresetId;
+                  patch("visualPreset", val === "auto" ? undefined : val);
+                }}
               >
-                {values.map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
+                <option value="auto">
+                  Automaticky ({resolvedDna.presetLabelSk.replace(/^Automaticky \(|\)$/g, "")})
+                </option>
+                <optgroup label="Hero modely">
+                  {heroOptions.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.labelSk}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Siluety karosérie">
+                  {silhouetteOptions.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.labelSk}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </label>
-          ))}
-          <label className="col-span-2 text-xs sm:col-span-2">
-            3D Vizuálny štýl
-            <select
-              className={inputClass}
-              value={draft.visualPreset ?? "auto"}
-              onChange={(e) => {
-                const val = e.target.value as CarVisualPresetId;
-                patch("visualPreset", val === "auto" ? undefined : val);
-              }}
-            >
-              <option value="auto">
-                Automaticky ({resolvedDna.presetLabelSk.replace(/^Automaticky \(|\)$/g, "")})
-              </option>
-              <optgroup label="Hero modely">
-                {heroOptions.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.labelSk}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Siluety karosérie">
-                {silhouetteOptions.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.labelSk}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-          </label>
-          <label className="text-xs">
-            Farba karosérie
-            <input
-              type="color"
-              className="h-10 w-full"
-              value={draft.accentColor}
-              onChange={(e) => patch("accentColor", e.target.value)}
-            />
-          </label>
-          {(["hasAbs", "hasTc"] as const).map((key) => (
-            <label key={key} className="flex items-center gap-2 text-sm">
+            <label className="text-xs">
+              Farba karosérie
               <input
-                type="checkbox"
-                checked={draft[key]}
-                onChange={(e) => patch(key, e.target.checked)}
+                type="color"
+                className="h-10 w-full"
+                value={draft.accentColor}
+                onChange={(e) => patch("accentColor", e.target.value)}
               />
-              {key === "hasAbs" ? "ABS" : "Kontrola trakcie"}
             </label>
-          ))}
-          <label className="col-span-2 text-xs sm:col-span-3">
-            Fotka (URL)
-            <input
-              type="url"
-              className={inputClass}
-              value={draft.imageUrl ?? ""}
-              onChange={(e) => patch("imageUrl", e.target.value)}
-            />
-          </label>
-          <label className="col-span-2 text-xs sm:col-span-3">
-            Tagy
-            <input
-              className={inputClass}
-              value={draft.tags.join(", ")}
-              onChange={(e) =>
-                patch(
-                  "tags",
-                  e.target.value
-                    .split(",")
-                    .map((tag) => tag.trim())
-                    .filter(Boolean),
-                )
-              }
-            />
-          </label>
+            {(["hasAbs", "hasTc"] as const).map((key) => (
+              <label key={key} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={draft[key]}
+                  onChange={(e) => patch(key, e.target.checked)}
+                />
+                {key === "hasAbs" ? "ABS" : "Kontrola trakcie"}
+              </label>
+            ))}
+            <label className="col-span-2 text-xs sm:col-span-3">
+              Fotka (URL)
+              <input
+                type="url"
+                className={inputClass}
+                value={draft.imageUrl ?? ""}
+                onChange={(e) => patch("imageUrl", e.target.value)}
+              />
+            </label>
+            <label className="col-span-2 text-xs sm:col-span-3">
+              Tagy
+              <input
+                className={inputClass}
+                value={draft.tags.join(", ")}
+                onChange={(e) =>
+                  patch(
+                    "tags",
+                    e.target.value
+                      .split(",")
+                      .map((tag) => tag.trim())
+                      .filter(Boolean),
+                  )
+                }
+              />
+            </label>
+          </div>
         </div>
         <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-border px-5 py-3">
           {error && (
