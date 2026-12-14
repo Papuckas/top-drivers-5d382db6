@@ -1,34 +1,292 @@
-import type { CarSpec } from '../types/game';
+import type { CarSpec, Track } from "../types/game";
+
+export const MAX_AUTO_AI_CAR_RQ = 100;
+export const DEFAULT_AI_BUDGET_TOLERANCE_RQ = 20;
+
+export interface RandomizeAiOptions {
+  random?: () => number;
+  maxSingleRq?: number;
+  toleranceRq?: number;
+  preferredTracks?: Track[];
+}
 
 export const rqPerCar = (limit: number): number => Math.floor(limit / 5);
 
-/** Reserve a cheapest remaining car for every unfilled slot. Never exceed the team budget. */
-export function randomizeAiTeam(catalog: CarSpec[], budget: number, random = Math.random): string[] {
-  if (!Number.isFinite(budget) || budget < 0) throw new Error('Neplatný RQ rozpočet.');
-  const pool = [...catalog].sort((a, b) => a.rq - b.rq);
-  if (pool.length < 5 || pool.slice(0, 5).reduce((sum, car) => sum + car.rq, 0) > budget) {
-    throw new Error('RQ rozpočet nestačí na päť áut.');
+function scoreCarTrackFit(car: CarSpec, track?: Track): number {
+  if (!track) return 0;
+  let score = 0;
+  const loose = ["Gravel", "Mud", "Snow", "Ice"].includes(track.surface);
+  const veryLoose = ["Snow", "Ice", "Mud"].includes(track.surface);
+
+  if (veryLoose) {
+    if (car.tyreType === "Off-Road") score += 35;
+    else if (car.tyreType === "All-Surface") score += 26;
+    else if (car.tyreType === "Standard") score += 4;
+    else if (car.tyreType === "Performance") score -= 18;
+    else if (car.tyreType === "Slick") score -= 85;
+    if (car.driveType === "4WD") score += 18;
+  } else if (track.surface === "Gravel") {
+    if (car.tyreType === "Off-Road" || car.tyreType === "All-Surface") score += 24;
+    else if (car.tyreType === "Standard") score += 6;
+    else if (car.tyreType === "Slick") score -= 50;
+    if (car.driveType === "4WD") score += 12;
+  } else if (track.surface === "Wet Asphalt") {
+    if (car.tyreType === "Standard") score += 18;
+    else if (car.tyreType === "All-Surface") score += 10;
+    else if (car.tyreType === "Slick") score -= 45;
+    if (car.driveType === "4WD") score += 12;
+  } else {
+    if (car.tyreType === "Slick") score += 14;
+    else if (car.tyreType === "Performance") score += 12;
+    else if (car.tyreType === "Off-Road") score -= 16;
   }
-  const result: string[] = [];
-  let remaining = Math.floor(budget);
-  for (let slot = 0; slot < 5; slot++) {
-    const affordable = pool.filter((car, carIndex) => {
-      let reserve = 0;
-      let reserved = 0;
-      for (let index = 0; index < pool.length && reserved < 4 - slot; index++) {
-        if (index === carIndex) continue;
-        const other = pool[index];
-        if (!other) continue;
-        reserve += other.rq;
-        reserved++;
+
+  if (track.isSteepClimb && loose) {
+    if (car.groundClearance === "Low") score -= 55;
+    else if (
+      car.groundClearance === "Medium" &&
+      car.driveType !== "4WD" &&
+      car.tyreType !== "Off-Road"
+    ) {
+      score -= 60;
+    } else if (car.groundClearance === "High") {
+      score += 18;
+    }
+  }
+  if ((track.hasSpeedBumps || track.isDeepTerrain) && car.groundClearance === "Low") {
+    score -= 28;
+  }
+  if (track.category === "Drag") {
+    score += car.topSpeedMph * 0.08 + car.mra * 0.14 - car.accel0to60 * 1.4;
+  } else if (track.category === "Twisty") {
+    score += car.handling * 0.35 - (car.weightLbs / 1000) * 3;
+  }
+  return score;
+}
+
+function assignBestTrackOrder(cars: CarSpec[], tracks?: Track[]): CarSpec[] {
+  if (!tracks || tracks.length !== 5 || cars.length !== 5) return cars;
+  let bestPerm = cars;
+  let bestScore = -Infinity;
+  const used = [false, false, false, false, false];
+  const current: CarSpec[] = new Array(5);
+
+  const dfs = (slot: number, accScore: number) => {
+    if (slot === 5) {
+      if (accScore > bestScore) {
+        bestScore = accScore;
+        bestPerm = [...current];
       }
-      return car.rq + reserve <= remaining;
-    });
-    const car = affordable[Math.min(affordable.length - 1, Math.floor(random() * affordable.length))];
-    if (!car) throw new Error('RQ rozpočet nestačí na päť áut.');
-    result.push(car.id);
-    remaining -= car.rq;
-    pool.splice(pool.findIndex(other => other.id === car.id), 1);
+      return;
+    }
+    for (let i = 0; i < 5; i++) {
+      if (used[i]) continue;
+      used[i] = true;
+      current[slot] = cars[i];
+      dfs(slot + 1, accScore + scoreCarTrackFit(cars[i], tracks[slot]));
+      used[i] = false;
+    }
+  };
+  dfs(0, 0);
+  return bestPerm;
+}
+
+function minMaxReserve(sortedBand: CarSpec[], count: number, excludeId: string): [number, number] {
+  if (count <= 0) return [0, 0];
+  let minSum = 0;
+  let maxSum = 0;
+  let picked = 0;
+  for (let i = 0; i < sortedBand.length && picked < count; i++) {
+    if (sortedBand[i].id === excludeId) continue;
+    minSum += sortedBand[i].rq;
+    picked++;
   }
-  return result;
+  if (picked < count) return [Infinity, -Infinity];
+  picked = 0;
+  for (let i = sortedBand.length - 1; i >= 0 && picked < count; i--) {
+    if (sortedBand[i].id === excludeId) continue;
+    maxSum += sortedBand[i].rq;
+    picked++;
+  }
+  return [minSum, maxSum];
+}
+
+function buildBalancedSquad(
+  poolAsc: CarSpec[],
+  targetFloor: number,
+  targetCeiling: number,
+  idealSum: number,
+  random: () => number,
+  preferredTracks?: Track[],
+): CarSpec[] | null {
+  const idealAvg = idealSum / 5;
+  const spreads = [10, 16, 24, 38, 65, 200];
+
+  for (const spread of spreads) {
+    const bandAsc = poolAsc.filter((car) => Math.abs(car.rq - idealAvg) <= spread);
+    if (bandAsc.length < 5) continue;
+    const bandMin = bandAsc.slice(0, 5).reduce((s, c) => s + c.rq, 0);
+    const bandMax = bandAsc.slice(-5).reduce((s, c) => s + c.rq, 0);
+    if (bandMin > targetCeiling || bandMax < targetFloor) continue;
+
+    let remaining = [...bandAsc];
+    const picked: CarSpec[] = [];
+    let currentSum = 0;
+    let ok = true;
+
+    for (let slot = 0; slot < 5; slot++) {
+      const remSlots = 5 - slot;
+      const otherCount = remSlots - 1;
+      const desiredCarRq = (idealSum - currentSum) / remSlots;
+      const track = preferredTracks?.[slot];
+
+      const feasible = remaining.filter((car) => {
+        const [minRes, maxRes] = minMaxReserve(remaining, otherCount, car.id);
+        return (
+          currentSum + car.rq + minRes <= targetCeiling &&
+          currentSum + car.rq + maxRes >= targetFloor
+        );
+      });
+
+      if (feasible.length === 0) {
+        ok = false;
+        break;
+      }
+
+      const ranked = feasible
+        .map((car) => {
+          const rqDist = Math.abs(car.rq - desiredCarRq);
+          const fit = scoreCarTrackFit(car, track);
+          return { car, score: fit * 0.45 - rqDist * 1.8 };
+        })
+        .sort((a, b) => b.score - a.score);
+
+      const sliceSize = Math.max(1, Math.min(ranked.length, Math.ceil(ranked.length * 0.45), 14));
+      const topChoices = ranked.slice(0, sliceSize);
+      const chosen =
+        topChoices[Math.min(topChoices.length - 1, Math.floor(random() * topChoices.length))]!.car;
+
+      picked.push(chosen);
+      currentSum += chosen.rq;
+      remaining = remaining.filter((c) => c.id !== chosen.id);
+    }
+
+    if (ok && picked.length === 5) {
+      return picked;
+    }
+  }
+  return null;
+}
+
+/**
+ * Selects 5 distinct AI cars under `budget` using balanced RQs tightly around `[budget - 20, budget]`
+ * and excluding >100 RQ cars unless `maxSingleRq` is explicitly raised.
+ */
+export function randomizeAiTeam(
+  catalog: CarSpec[],
+  budget: number,
+  randomOrOptions: (() => number) | RandomizeAiOptions = Math.random,
+): string[] {
+  if (!Number.isFinite(budget) || budget < 0) throw new Error("Neplatný RQ rozpočet.");
+
+  const opts: RandomizeAiOptions =
+    typeof randomOrOptions === "function" ? { random: randomOrOptions } : randomOrOptions;
+  const random = opts.random ?? Math.random;
+  const maxSingleRq = opts.maxSingleRq ?? MAX_AUTO_AI_CAR_RQ;
+  const toleranceRq = opts.toleranceRq ?? DEFAULT_AI_BUDGET_TOLERANCE_RQ;
+  const preferredTracks = opts.preferredTracks;
+
+  const poolAsc = catalog
+    .filter((car) => car.rq <= maxSingleRq)
+    .sort((a, b) => a.rq - b.rq || a.id.localeCompare(b.id));
+
+  const budgetInt = Math.floor(budget);
+  const minSum = poolAsc.slice(0, 5).reduce((s, car) => s + car.rq, 0);
+  if (poolAsc.length < 5 || minSum > budgetInt) {
+    throw new Error("RQ rozpočet alebo filter nestačí na päť áut.");
+  }
+
+  const maxAchievable = poolAsc.slice(-5).reduce((s, car) => s + car.rq, 0);
+  const targetCeiling = Math.min(budgetInt, maxAchievable);
+  const targetFloor = Math.max(minSum, targetCeiling - toleranceRq);
+  const idealSum = Math.round(targetCeiling - Math.min(6, (targetCeiling - targetFloor) * 0.25));
+
+  let squad = buildBalancedSquad(
+    poolAsc,
+    targetFloor,
+    targetCeiling,
+    idealSum,
+    random,
+    preferredTracks,
+  );
+
+  // Guaranteed valid fallback bounded strictly by <= targetCeiling
+  if (!squad) {
+    const picked: CarSpec[] = [];
+    const remaining = [...poolAsc];
+    let remBudget = targetCeiling;
+    for (let slot = 0; slot < 5; slot++) {
+      const remSlots = 5 - slot;
+      const affordable = remaining.filter((car) => {
+        const [minRes] = minMaxReserve(remaining, remSlots - 1, car.id);
+        return car.rq + minRes <= remBudget;
+      });
+      const avgRem = remBudget / remSlots;
+      affordable.sort((a, b) => Math.abs(a.rq - avgRem) - Math.abs(b.rq - avgRem));
+      const top = affordable.slice(0, Math.max(1, Math.min(8, affordable.length)));
+      const car = top[Math.min(top.length - 1, Math.floor(random() * top.length))];
+      if (!car) throw new Error("RQ rozpočet nestačí na päť áut.");
+      picked.push(car);
+      remBudget -= car.rq;
+      const idx = remaining.findIndex((c) => c.id === car.id);
+      if (idx >= 0) remaining.splice(idx, 1);
+    }
+    squad = picked;
+  }
+
+  // Local 1-for-1 polish pass to lock total inside [targetFloor, targetCeiling] and minimize RQ spread
+  const squadPenalty = (items: CarSpec[]): number => {
+    const sum = items.reduce((s, c) => s + c.rq, 0);
+    if (sum > targetCeiling) return 1e9;
+    const rqs = items.map((c) => c.rq);
+    const spread = Math.max(...rqs) - Math.min(...rqs);
+    const underFloor = Math.max(0, targetFloor - sum);
+    const distFromIdeal = Math.abs(sum - idealSum);
+    const fitBonus = preferredTracks
+      ? items.reduce((s, c, i) => s + scoreCarTrackFit(c, preferredTracks[i]), 0) * 0.08
+      : 0;
+    return underFloor * 400 + spread * spread * 1.4 + distFromIdeal * 4 - fitBonus;
+  };
+
+  let currentScore = squadPenalty(squad);
+  const usedIds = new Set(squad.map((c) => c.id));
+  for (let pass = 0; pass < 40; pass++) {
+    let improved = false;
+    for (let slot = 0; slot < 5; slot++) {
+      const prev = squad[slot]!;
+      let bestCandidate: CarSpec | null = null;
+      let bestScore = currentScore;
+      for (const candidate of poolAsc) {
+        if (usedIds.has(candidate.id)) continue;
+        squad[slot] = candidate;
+        const sc = squadPenalty(squad);
+        if (sc + 1e-6 < bestScore) {
+          bestScore = sc;
+          bestCandidate = candidate;
+        }
+      }
+      squad[slot] = prev;
+      if (bestCandidate) {
+        usedIds.delete(prev.id);
+        usedIds.add(bestCandidate.id);
+        squad[slot] = bestCandidate;
+        currentScore = bestScore;
+        improved = true;
+      }
+    }
+    if (!improved) break;
+  }
+
+  const ordered = assignBestTrackOrder(squad, preferredTracks);
+  return ordered.map((car) => car.id);
 }
