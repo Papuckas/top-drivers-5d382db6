@@ -108,8 +108,8 @@ function stableFraction(seed: string): number {
 /**
  * Hard rules for off-road hill climbs:
  * - Low ground clearance never reaches the finish.
- * - Medium clearance finishes only with 4x4.
- * - FWD/RWD finish only on Off-Road tyres (and not Low).
+ * - Medium clearance finishes with 4WD or Off-Road tyres.
+ * - FWD/RWD finish on Medium/High clearance when fitted with Off-Road tyres.
  */
 export function checkOffroadHillClimbDnf(
   car: Pick<CarSpec, "id" | "driveType" | "tyreType" | "groundClearance">,
@@ -124,18 +124,14 @@ export function checkOffroadHillClimbDnf(
       progress: 0.25 + jitter * 0.2,
     };
   }
-  if (car.groundClearance === "Medium" && car.driveType !== "4WD") {
-    return {
-      dnf: true,
-      reason: `Stredný podvozok s pohonom ${car.driveType} nevyšiel terénny kopec (treba 4x4)`,
-      progress: 0.35 + jitter * 0.2,
-    };
-  }
   if (car.driveType !== "4WD" && car.tyreType !== "Off-Road") {
     return {
       dnf: true,
-      reason: `${car.driveType} bez terénnych pneumatík stratil záber v stúpaní`,
-      progress: 0.4 + jitter * 0.2,
+      reason:
+        car.groundClearance === "Medium"
+          ? `Stredný podvozok s pohonom ${car.driveType} bez terénnych pneumatík nevyšiel kopec`
+          : `${car.driveType} bez terénnych pneumatík stratil záber v stúpaní`,
+      progress: (car.groundClearance === "Medium" ? 0.35 : 0.4) + jitter * 0.2,
     };
   }
   return { dnf: false, progress: 1 };
@@ -163,13 +159,6 @@ function checkDnf(car: CarSpec, track: Track): { dnf: boolean; reason?: string; 
   if (offroadClimb.dnf) return offroadClimb;
 
   if (track.isSteepClimb) {
-    if (car.driveType === "FWD" && car.groundClearance !== "High") {
-      return {
-        dnf: true,
-        reason: "Predný pohon (FWD) s nízkym/stredným podvozkom nevyšiel strmý kopec",
-        progress: 0.44,
-      };
-    }
     if (
       (surface === "Snow" || surface === "Ice" || surface === "Mud") &&
       car.tyreType === "Performance" &&
