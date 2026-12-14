@@ -190,6 +190,23 @@ function getBaseClearance(
   return 0.23;
 }
 
+const OPEN_TOP_TAG_RE =
+  /^(roadster|cabrio|cabriolet|convertible|spyder|spider|speedster|targa|barchetta|open[\s_-]*top)$/i;
+
+function isCarOpenTop(car: CarSpec): boolean {
+  const tags = car.tags ?? [];
+  if (tags.some((t) => OPEN_TOP_TAG_RE.test(t.trim()))) {
+    return true;
+  }
+  const model = car.model.trim();
+  if (/\b(Coup[eé]|Hardtop|Berlinetta|GT4|Shooting Brake)\b/i.test(model)) {
+    return false;
+  }
+  return /\b(Roadster|Cabrio(?:let)?|Convertible|Spyder|Spider|Speedster|Barchetta|Drophead|Aperta|Volante|Cielo|GranCabrio|Mistral|812 GTS|Boxster|SLK|SLC|MX-5|Miata|S2000|Z3|Z4|Z8|Elise|VX220|Copen|124 Spider|Del Sol)\b/i.test(
+    model,
+  );
+}
+
 export function detectAutoCarSilhouette(car: CarSpec): CarSilhouetteId {
   const make = car.make.trim();
   const model = car.model.trim();
@@ -353,12 +370,7 @@ export function detectAutoCarSilhouette(car: CarSpec): CarSilhouetteId {
   }
 
   if (car.bodyType === "Coupe") {
-    if (
-      hasTag(tags, "Roadster") ||
-      /\b(Roadster|Spider|Spyder|Cabrio|Convertible|Barchetta|MX-5|Miata|S2000|Z3|Z4|Boxster|SLK|SLC|Elise)\b/i.test(
-        model,
-      )
-    ) {
+    if (isCarOpenTop(car)) {
       return "roadster";
     }
     if (
@@ -409,7 +421,7 @@ export function detectAutoCarSilhouette(car: CarSpec): CarSilhouetteId {
     ) {
       return "hypercar_aero";
     }
-    if (hasTag(tags, "Roadster") || /\b(Spyder|Spider|Roadster|Barchetta)\b/i.test(model)) {
+    if (isCarOpenTop(car)) {
       return "roadster";
     }
     return "supercar_wedge";
@@ -487,7 +499,7 @@ export function resolveCarVisualDna(car: CarSpec): ResolvedCarDna {
     !/Hybrid|PHEV/i.test(model);
 
   const wheelCount: 4 | 6 = silhouette === "hero_gwagon_6x6" || /\b6x6\b/i.test(full) ? 6 : 4;
-  const isOpenTop = silhouette === "roadster" || silhouette === "open_wheel";
+  const isOpenTop = isCarOpenTop(car) || silhouette === "roadster" || silhouette === "open_wheel";
 
   // Specific visual details
   const hasRoofSnorkel =
@@ -569,7 +581,7 @@ export function resolveCarVisualDna(car: CarSpec): ResolvedCarDna {
     silhouette === "hero_ferrari_ff" ||
     silhouette === "shooting_brake"
   ) {
-    wingMode = silhouette === "hero_ferrari_ff" ? "lip" : "hatch_roof";
+    wingMode = silhouette === "hero_ferrari_ff" || isOpenTop ? "lip" : "hatch_roof";
   } else if (
     silhouette === "hero_jdm_legend" ||
     silhouette === "rally_sedan" ||

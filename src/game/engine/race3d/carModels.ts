@@ -804,7 +804,93 @@ export function createCarModel3D(car: CarSpec, isPlayer: boolean): CarRig3D {
     }
   };
 
-  const addSculptedBodyProfile = (p: SculptProfile, mat: THREE.Material = paintMat) => {
+  const addOpenTopCockpit = (p: SculptProfile, g: GlassSpec) => {
+    const cowlZ = g.frontBaseZ;
+    const cowlY = g.frontBaseY;
+    const deckZ = Math.min(cowlZ - 0.85, g.rearBaseZ);
+    const wsTopZ = cowlZ - 0.34;
+    const wsTopY = Math.min(p.roofY - 0.04, cowlY + 0.31);
+    const midWsY = (cowlY + wsTopY) * 0.5;
+    const midWsZ = (cowlZ + wsTopZ) * 0.5;
+    const wsWidth = bodyW * 0.78 * evalSculptScaleX(cowlY, cowlZ, p);
+
+    // Raked open-top windshield + dark A-pillar & header frame
+    const wsLen = Math.hypot(cowlZ - wsTopZ, wsTopY - cowlY);
+    const wsTilt = -Math.atan2(cowlZ - wsTopZ, Math.max(0.08, wsTopY - cowlY));
+    addBox(wsWidth * 0.94, wsLen, 0.036, 0, midWsY + 0.01, midWsZ, glassMat, wsTilt);
+    addBox(wsWidth * 0.98, 0.036, 0.05, 0, wsTopY + 0.005, wsTopZ, trimMat, wsTilt);
+    for (const side of [-1, 1]) {
+      addBox(
+        0.042,
+        wsLen + 0.02,
+        0.052,
+        side * (wsWidth * 0.48),
+        midWsY + 0.01,
+        midWsZ,
+        trimMat,
+        wsTilt,
+      );
+    }
+
+    // Recessed dark interior cockpit tub + twin sport bucket seats + roll hoops
+    const seatZ = Math.max(deckZ + 0.36, (cowlZ + deckZ) * 0.5 - 0.14);
+    const hoopZ = seatZ - 0.19;
+    const tubMidZ = (cowlZ + deckZ) * 0.5 - 0.04;
+    const tubLen = Math.max(0.68, (cowlZ - deckZ) * 0.72);
+    const cabW = bodyW * 0.66 * evalSculptScaleX(p.beltY, tubMidZ, p);
+    addBox(cabW, 0.08, tubLen, 0, cowlY - 0.01, tubMidZ, wellMat);
+
+    const seatOffset = Math.min(0.32, cabW * 0.28);
+    const hoopMat =
+      silhouette === "supercar_wedge" ||
+      silhouette === "hypercar_aero" ||
+      silhouette === "hero_huracan" ||
+      silhouette === "hero_bugatti" ||
+      silhouette === "gt_racer"
+        ? carbonMat
+        : chromeMat;
+
+    for (const side of [-1, 1]) {
+      addBox(0.32, 0.32, 0.22, side * seatOffset, cowlY + 0.13, seatZ, seatMat, -0.16);
+      addCylinder(0.036, 0.036, 0.28, 10, side * seatOffset, cowlY + 0.22, hoopZ, hoopMat);
+      if (
+        silhouette === "hero_bugatti" ||
+        silhouette === "supercar_wedge" ||
+        silhouette === "hypercar_aero" ||
+        silhouette === "hero_huracan"
+      ) {
+        // Sleek sculpted speedster buttress humps behind headrests
+        addBox(0.24, 0.12, 0.44, side * seatOffset, cowlY + 0.08, hoopZ - 0.22, paintMat, -0.22);
+      }
+    }
+  };
+
+  const addSculptedBodyProfile = (rawProfile: SculptProfile, mat: THREE.Material = paintMat) => {
+    const isCabrio = dna.isOpenTop && Boolean(rawProfile.glass);
+    const p: SculptProfile =
+      isCabrio && rawProfile.glass
+        ? {
+            ...rawProfile,
+            roofCrown: 0,
+            topProfile: rawProfile.topProfile.map(([z, y]): [number, number] => {
+              if (
+                rawProfile.glass &&
+                z < rawProfile.glass.frontBaseZ - 0.02 &&
+                z > rawProfile.glass.rearBaseZ + 0.02
+              ) {
+                const openY = THREE.MathUtils.lerp(
+                  rawProfile.glass.rearBaseY,
+                  rawProfile.glass.frontBaseY,
+                  (z - rawProfile.glass.rearBaseZ) /
+                    Math.max(0.1, rawProfile.glass.frontBaseZ - rawProfile.glass.rearBaseZ),
+                );
+                return [z, Math.min(y, openY + 0.01)];
+              }
+              return [z, y];
+            }),
+          }
+        : rawProfile;
+
     activeProfile = p;
     const b = p.bevelSize;
     const safeTop = ensureFenderArchClearance(p.topProfile, wheelZList, minArchTopY + b, cutR + b);
@@ -867,32 +953,36 @@ export function createCarModel3D(car: CarSpec, isPlayer: boolean): CarRig3D {
 
     if (p.glass) {
       const g = p.glass;
-      buildFlushGlassPane(g.frontBaseZ, g.frontBaseY, g.frontTopZ, g.frontTopY, 0.085, p);
-      if (Math.abs(g.rearTopZ - g.rearBaseZ) > 0.14) {
-        buildFlushGlassPane(
-          g.rearTopZ,
-          g.rearTopY,
-          g.rearBaseZ,
-          g.rearBaseY,
-          g.rearGlassInward ?? 0.095,
-          p,
-        );
+      if (isCabrio) {
+        addOpenTopCockpit(p, g);
       } else {
-        // Upright rear glass (G-Wagon / Pickup cab / Hummer)
-        const midZ = (g.rearTopZ + g.rearBaseZ) * 0.5;
-        const midY = (g.rearTopY + g.rearBaseY) * 0.5;
-        const wSpan = bodyW * 0.8 * evalSculptScaleX(midY, midZ, p);
-        addBox(
-          wSpan,
-          Math.max(0.18, g.rearTopY - g.rearBaseY - 0.06),
-          0.04,
-          0,
-          midY,
-          midZ - 0.01,
-          glassMat,
-        );
+        buildFlushGlassPane(g.frontBaseZ, g.frontBaseY, g.frontTopZ, g.frontTopY, 0.085, p);
+        if (Math.abs(g.rearTopZ - g.rearBaseZ) > 0.14) {
+          buildFlushGlassPane(
+            g.rearTopZ,
+            g.rearTopY,
+            g.rearBaseZ,
+            g.rearBaseY,
+            g.rearGlassInward ?? 0.095,
+            p,
+          );
+        } else {
+          // Upright rear glass (G-Wagon / Pickup cab / Hummer)
+          const midZ = (g.rearTopZ + g.rearBaseZ) * 0.5;
+          const midY = (g.rearTopY + g.rearBaseY) * 0.5;
+          const wSpan = bodyW * 0.8 * evalSculptScaleX(midY, midZ, p);
+          addBox(
+            wSpan,
+            Math.max(0.18, g.rearTopY - g.rearBaseY - 0.06),
+            0.04,
+            0,
+            midY,
+            midZ - 0.01,
+            glassMat,
+          );
+        }
+        buildSideWindows(p, g);
       }
-      buildSideWindows(p, g);
     }
   };
 
@@ -1008,7 +1098,7 @@ export function createCarModel3D(car: CarSpec, isPlayer: boolean): CarRig3D {
           hasBPillar: true,
         },
       });
-      if (silhouette === "rally_hatch") {
+      if (silhouette === "rally_hatch" && !dna.isOpenTop) {
         addBox(0.34, 0.085, 0.4, 0, roofY + 0.055, 0.06, trimMat);
       }
       roofHeight = roofY + 0.025;
@@ -1060,7 +1150,7 @@ export function createCarModel3D(car: CarSpec, isPlayer: boolean): CarRig3D {
           hasBPillar: true,
         },
       });
-      if (silhouette === "rally_sedan") {
+      if (silhouette === "rally_sedan" && !dna.isOpenTop) {
         addBox(0.32, 0.085, 0.38, 0, roofY + 0.055, 0.04, trimMat);
       }
       roofHeight = roofY + 0.025;
@@ -1240,8 +1330,18 @@ export function createCarModel3D(car: CarSpec, isPlayer: boolean): CarRig3D {
           hasBPillar: true,
         },
       });
-      for (const side of [-1, 1]) {
-        addBox(0.05, 0.055, bodyLen * 0.44, side * (halfW * 0.56), roofY + 0.035, -0.4, chromeMat);
+      if (!dna.isOpenTop) {
+        for (const side of [-1, 1]) {
+          addBox(
+            0.05,
+            0.055,
+            bodyLen * 0.44,
+            side * (halfW * 0.56),
+            roofY + 0.035,
+            -0.4,
+            chromeMat,
+          );
+        }
       }
       roofHeight = roofY + 0.03;
       roofZ = -0.38;
@@ -1602,8 +1702,10 @@ export function createCarModel3D(car: CarSpec, isPlayer: boolean): CarRig3D {
           hasBPillar: true,
         },
       });
-      addBox(0.055, 0.055, bodyLen * 0.42, -halfW * 0.62, roofY + 0.035, -0.28, chromeMat);
-      addBox(0.055, 0.055, bodyLen * 0.42, halfW * 0.62, roofY + 0.035, -0.28, chromeMat);
+      if (!dna.isOpenTop) {
+        addBox(0.055, 0.055, bodyLen * 0.42, -halfW * 0.62, roofY + 0.035, -0.28, chromeMat);
+        addBox(0.055, 0.055, bodyLen * 0.42, halfW * 0.62, roofY + 0.035, -0.28, chromeMat);
+      }
       roofHeight = roofY + 0.03;
       roofZ = -0.28;
       noseHeight = bodyBaseY + 0.54;
@@ -2129,7 +2231,7 @@ export function createCarModel3D(car: CarSpec, isPlayer: boolean): CarRig3D {
       }
       // Engine deck glass/louvers nestled cleanly into rear deck
       addBox(bodyW * 0.6, 0.045, 0.88, 0, bodyBaseY + 0.68, -1.16, grilleMat);
-      if (isGtr || isHyper) {
+      if ((isGtr || isHyper) && !dna.isOpenTop) {
         addBox(0.24, 0.09, 0.52, 0, roofY + 0.04, -0.1, carbonMat);
       }
       roofHeight = roofY + 0.025;
@@ -2159,7 +2261,7 @@ export function createCarModel3D(car: CarSpec, isPlayer: boolean): CarRig3D {
   if (dna.hasRacingStripes && !isOpenWheel) {
     for (const sx of [-0.14, 0.14]) {
       addBox(0.1, 0.018, 1.25, sx, hoodTopY + 0.018, hl * 0.54, stripeMat, 0.11);
-      addBox(0.1, 0.018, 0.86, sx, roofHeight + 0.012, roofZ, stripeMat);
+      if (!dna.isOpenTop) addBox(0.1, 0.018, 0.86, sx, roofHeight + 0.012, roofZ, stripeMat);
     }
   }
 
@@ -2188,12 +2290,12 @@ export function createCarModel3D(car: CarSpec, isPlayer: boolean): CarRig3D {
       addCylinder(0.078, 0.078, 0.075, 12, px, podY + 0.03, hl + 0.05, headlightMat, Math.PI / 2);
     }
 
-    if (dna.hasRoofSnorkel) {
+    if (dna.hasRoofSnorkel && !dna.isOpenTop) {
       addBox(0.28, 0.11, 0.58, 0, roofHeight + 0.055, roofZ - 0.12, claddingMat);
       addBox(0.22, 0.06, 0.05, 0, roofHeight + 0.075, roofZ + 0.17, wellMat);
     }
 
-    if (dna.hasRoofRack) {
+    if (dna.hasRoofRack && !dna.isOpenTop) {
       const rackW =
         (activeProfile ? bodyW * evalSculptScaleX(roofHeight, roofZ, activeProfile) : bodyW) * 0.72;
       addBox(rackW, 0.055, 1.22, 0, roofHeight + 0.04, roofZ, claddingMat);
