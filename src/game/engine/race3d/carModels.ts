@@ -2774,7 +2774,7 @@ export function createCarModel3D(car: CarSpec, isPlayer: boolean): CarRig3D {
   // Nighttime headlight beams
   const beamGeo = trackGeo(new THREE.ConeGeometry(2.3, 15, 16, 1, true));
   beamGeo.translate(0, -7.5, 0);
-  beamGeo.rotateX(Math.PI / 2);
+  beamGeo.rotateX(-Math.PI / 2);
   const beamGroup = new THREE.Group();
   const beamX = noseWidth * 0.34;
   const leftBeam = new THREE.Mesh(beamGeo, beamMat);
