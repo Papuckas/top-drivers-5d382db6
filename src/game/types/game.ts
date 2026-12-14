@@ -1,40 +1,58 @@
 export type RarityTier =
-  | 'Common'
-  | 'Uncommon'
-  | 'Rare'
-  | 'Super Rare'
-  | 'Ultra Rare'
-  | 'Epic'
-  | 'Legendary';
+  "Common" | "Uncommon" | "Rare" | "Super Rare" | "Ultra Rare" | "Epic" | "Legendary";
 
-export type DriveType = 'FWD' | 'RWD' | '4WD';
+export type DriveType = "FWD" | "RWD" | "4WD";
 
-export type TyreType = 'Slick' | 'Performance' | 'Standard' | 'All-Surface' | 'Off-Road';
+export type TyreType = "Slick" | "Performance" | "Standard" | "All-Surface" | "Off-Road";
 
-export type GroundClearance = 'Low' | 'Medium' | 'High';
+export type GroundClearance = "Low" | "Medium" | "High";
 
 export type CountryCode =
-  | 'USA'
-  | 'JPN'
-  | 'GER'
-  | 'GBR'
-  | 'ITA'
-  | 'FRA'
-  | 'SWE'
-  | 'KOR'
-  | 'CZE'
-  | 'AUS';
+  "USA" | "JPN" | "GER" | "GBR" | "ITA" | "FRA" | "SWE" | "KOR" | "CZE" | "AUS";
 
 export type BodyType =
-  | 'Hatchback'
-  | 'Coupe'
-  | 'Sedan'
-  | 'Combi'
-  | 'Supercar'
-  | 'SUV'
-  | 'Rally'
-  | 'Pickup'
-  | 'Track';
+  "Hatchback" | "Coupe" | "Sedan" | "Combi" | "Supercar" | "SUV" | "Rally" | "Pickup" | "Track";
+
+export type CarVisualPresetId =
+  | "auto"
+  | "compact_hatch"
+  | "hot_hatch"
+  | "micro_city"
+  | "economy_sedan"
+  | "sport_sedan"
+  | "retro_boxy_sedan"
+  | "fastback_gt"
+  | "shooting_brake"
+  | "wagon_combi"
+  | "modern_gt_coupe"
+  | "muscle_coupe"
+  | "jdm_coupe"
+  | "roadster"
+  | "crossover_suv"
+  | "boxy_offroad"
+  | "rally_hatch"
+  | "rally_sedan"
+  | "pickup_classic"
+  | "trophy_truck"
+  | "supercar_wedge"
+  | "hypercar_aero"
+  | "gt_racer"
+  | "open_wheel"
+  | "hero_gwagon"
+  | "hero_gwagon_6x6"
+  | "hero_hummer"
+  | "hero_beetle"
+  | "hero_panamera"
+  | "hero_911"
+  | "hero_ferrari_ff"
+  | "hero_huracan"
+  | "hero_countach"
+  | "hero_f40"
+  | "hero_bugatti"
+  | "hero_charger_daytona"
+  | "hero_escudo"
+  | "hero_defender_wrangler"
+  | "hero_jdm_legend";
 
 export interface CarSpec {
   id: string;
@@ -59,6 +77,7 @@ export interface CarSpec {
   tags: string[];
   accentColor: string;
   imageUrl?: string;
+  visualPreset?: CarVisualPresetId;
 }
 
 export interface TuningLevels {
@@ -84,37 +103,31 @@ export interface EffectiveCarStats {
   buildCode: string;
 }
 
-export type SurfaceType =
-  | 'Dry Asphalt'
-  | 'Wet Asphalt'
-  | 'Gravel'
-  | 'Mud'
-  | 'Snow'
-  | 'Ice';
+export type SurfaceType = "Dry Asphalt" | "Wet Asphalt" | "Gravel" | "Mud" | "Snow" | "Ice";
 
-export type TrackCategory = 'Drag' | 'Twisty' | 'Circuit' | 'City' | 'Offroad';
+export type TrackCategory = "Drag" | "Twisty" | "Circuit" | "City" | "Offroad";
 
 export type TrackArchetype =
-  | '1/4 Mile Drag'
-  | '1/2 Mile Drag'
-  | '1 Mile Drag'
-  | 'Test Bowl'
-  | 'Slalom Test'
-  | 'G-Force Test'
-  | 'Karting Circuit'
-  | 'Twisty Road'
-  | 'Fast Circuit'
-  | 'Tokyo Loop'
-  | 'Forest Road'
-  | 'City Streets'
-  | 'Hill Climb'
-  | 'Motocross Track'
-  | 'Autobahn Sprint'
-  | 'Nordic Circle'
-  | 'Alpine Pass'
-  | 'Desert Highway';
+  | "1/4 Mile Drag"
+  | "1/2 Mile Drag"
+  | "1 Mile Drag"
+  | "Test Bowl"
+  | "Slalom Test"
+  | "G-Force Test"
+  | "Karting Circuit"
+  | "Twisty Road"
+  | "Fast Circuit"
+  | "Tokyo Loop"
+  | "Forest Road"
+  | "City Streets"
+  | "Hill Climb"
+  | "Motocross Track"
+  | "Autobahn Sprint"
+  | "Nordic Circle"
+  | "Alpine Pass"
+  | "Desert Highway";
 
-export type SectorKind = 'launch' | 'straight' | 'corner' | 'slalom' | 'bump' | 'climb' | 'offroad';
+export type SectorKind = "launch" | "straight" | "corner" | "slalom" | "bump" | "climb" | "offroad";
 
 export interface TrackSector {
   name: string;
@@ -139,9 +152,9 @@ export interface Track {
   sectors: TrackSector[];
 }
 
-export type DifficultyLevel = 'Peaceful' | 'Easy' | 'Medium' | 'Extreme' | 'Impossible';
+export type DifficultyLevel = "Peaceful" | "Easy" | "Medium" | "Extreme" | "Impossible";
 
-export type CampaignRegion = 'USA' | 'Európa' | 'Ázia';
+export type CampaignRegion = "USA" | "Európa" | "Ázia";
 
 export interface CampaignStage {
   id: string;
@@ -190,7 +203,7 @@ export interface RaceRoundSetup {
 
 export interface RaceScenario {
   id: string;
-  mode: 'campaign' | 'challenge' | 'random_race';
+  mode: "campaign" | "challenge" | "random_race";
   title: string;
   subtitle: string;
   sourceId: string; // stage id, challenge id, or random seed id
@@ -237,14 +250,14 @@ export interface RoundSimulationResult {
   aiDnfAtProgress: number; // 0..1
   playerPoints: number;
   aiPoints: number;
-  winner: 'player' | 'ai' | 'draw';
+  winner: "player" | "ai" | "draw";
   sectors: SectorResult[];
   timeline: ProgressSample[];
 }
 
 export interface MatchSimulationResult {
   scenarioId: string;
-  mode: RaceScenario['mode'];
+  mode: RaceScenario["mode"];
   title: string;
   rounds: RoundSimulationResult[];
   playerTotalScore: number;
@@ -271,18 +284,18 @@ export interface CardPack {
 }
 
 export interface PlayerSettings {
-  speedUnit: 'mph' | 'kmh';
-  weightUnit: 'lbs' | 'kg';
+  speedUnit: "mph" | "kmh";
+  weightUnit: "lbs" | "kg";
   animSpeed: 1 | 2;
   fps: 30 | 60;
   soundEnabled: boolean;
 }
 
 export type AdventReward =
-  | { type: 'cash'; amount: number }
-  | { type: 'pack'; packId: string }
-  | { type: 'car'; carId: string }
-  | { type: 'random_car'; rarity: RarityTier };
+  | { type: "cash"; amount: number }
+  | { type: "pack"; packId: string }
+  | { type: "car"; carId: string }
+  | { type: "random_car"; rarity: RarityTier };
 
 /** Rewards per December day, keyed by day number ("1".."24"). */
 export type AdventDays = Record<string, AdventReward[]>;
@@ -298,14 +311,13 @@ export interface AuthUser {
   isAdmin: boolean;
 }
 
-
 export type DailyMissionKind =
-  | 'play_matches'
-  | 'win_matches'
-  | 'win_rounds_drive'
-  | 'win_rounds_surface'
-  | 'upgrade_cars'
-  | 'open_packs';
+  | "play_matches"
+  | "win_matches"
+  | "win_rounds_drive"
+  | "win_rounds_surface"
+  | "upgrade_cars"
+  | "open_packs";
 
 export interface DailyMissionProgress {
   id: string;
@@ -355,12 +367,12 @@ export interface PlayerProfile {
 }
 
 export type AppRoute =
-  | '/mainmenu.php'
-  | '/garage.php'
-  | '/shop.php'
-  | '/campaign.php'
-  | '/challenges.php'
-  | '/random_race.php'
-  | '/settings.php'
-  | '/advent.php'
-  | '/admin.php';
+  | "/mainmenu.php"
+  | "/garage.php"
+  | "/shop.php"
+  | "/campaign.php"
+  | "/challenges.php"
+  | "/random_race.php"
+  | "/settings.php"
+  | "/advent.php"
+  | "/admin.php";
