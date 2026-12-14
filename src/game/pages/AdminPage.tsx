@@ -877,6 +877,9 @@ export const AdminPage: React.FC = () => {
               {previewDna.isElectric && (
                 <span className="text-sky-300">Elektromobil (bez výfuku)</span>
               )}
+              {previewDna.isOpenTop && (
+                <span className="text-amber-200">Cabrio / Roadster (bez strechy)</span>
+              )}
             </div>
 
             {/* Image Upload / URL */}
