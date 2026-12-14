@@ -1,0 +1,201 @@
+import { describe, expect, it } from "vitest";
+import { BASE_CAR_CATALOG } from "@/game/data/cars";
+import { createCarModel3D } from "@/game/engine/race3d/carModels";
+import { resolveCarVisualDna } from "@/game/engine/race3d/carVisualDna";
+import type { CarSpec } from "@/game/types/game";
+
+function makeCustomCar(overrides: Partial<CarSpec>): CarSpec {
+  return {
+    id: "custom_test_car",
+    make: "Test",
+    model: "Model",
+    year: 2022,
+    rq: 50,
+    rarity: "Super Rare",
+    topSpeedMph: 155,
+    accel0to60: 5.2,
+    handling: 82,
+    mra: 75,
+    weightLbs: 3200,
+    ola: 1.0,
+    driveType: "RWD",
+    tyreType: "Performance",
+    groundClearance: "Medium",
+    hasAbs: true,
+    hasTc: true,
+    country: "GER",
+    bodyType: "Sedan",
+    tags: [],
+    accentColor: "#3B82F6",
+    ...overrides,
+  };
+}
+
+describe("3D Car Visual DNA & Hero models", () => {
+  it("clearly differentiates a budget RQ20 sedan from a high-RQ Porsche Panamera", () => {
+    const budgetSedan = makeCustomCar({
+      make: "Škoda",
+      model: "Fabia Sedan 1.4",
+      year: 2004,
+      rq: 20,
+      bodyType: "Sedan",
+    });
+    const panamera = BASE_CAR_CATALOG.find((c) => c.id === "b5_porsche_panamera_turbo_s")!;
+    expect(panamera).toBeDefined();
+
+    const budgetDna = resolveCarVisualDna(budgetSedan);
+    const panameraDna = resolveCarVisualDna(panamera);
+
+    expect(budgetDna.silhouette).toBe("economy_sedan");
+    expect(budgetDna.rqTier).toBe("budget");
+    expect(budgetDna.exhaustMode).toBe("single");
+    expect(budgetDna.wingMode).toBe("none");
+
+    expect(panameraDna.silhouette).toBe("hero_panamera");
+    expect(panameraDna.rqTier).toBe("elite");
+    expect(panameraDna.exhaustMode).toBe("quad");
+    expect(panameraDna.hasRearLightBar).toBe(true);
+    expect(panameraDna.dimensions.width).toBeGreaterThan(budgetDna.dimensions.width);
+    expect(panameraDna.dimensions.rimRatio).toBeGreaterThan(budgetDna.dimensions.rimRatio);
+  });
+
+  it("activates offroad kit on Low/Medium rally cars without requiring High clearance, and ignores All-Surface alone", () => {
+    const sterratoLow = makeCustomCar({
+      make: "Lamborghini",
+      model: "Huracán Sterrato",
+      year: 2024,
+      rq: 78,
+      bodyType: "Rally",
+      tyreType: "All-Surface",
+      groundClearance: "Medium",
+      tags: ["Rally", "V10"],
+    });
+    const sterratoDna = resolveCarVisualDna(sterratoLow);
+    expect(sterratoDna.silhouette).toBe("hero_huracan");
+    expect(sterratoDna.hasOffroadKit).toBe(true);
+    expect(sterratoDna.hasRoofSnorkel).toBe(true);
+
+    const lowOffroadPorsche = makeCustomCar({
+      make: "Porsche",
+      model: "911 Carrera Off-Road",
+      year: 2020,
+      rq: 72,
+      bodyType: "Coupe",
+      tyreType: "Off-Road",
+      groundClearance: "Low",
+      tags: ["Off-Road"],
+    });
+    const lowPorscheDna = resolveCarVisualDna(lowOffroadPorsche);
+    expect(lowPorscheDna.silhouette).toBe("hero_911");
+    expect(lowPorscheDna.hasOffroadKit).toBe(true);
+    expect(lowPorscheDna.dimensions.clearanceY).toBeLessThan(0.18);
+    expect(lowPorscheDna.dimensions.wheelRadius).toBeLessThanOrEqual(0.35);
+
+    const streetAllSurface = makeCustomCar({
+      make: "Audi",
+      model: "A4 Allroad 2.0 TDI",
+      year: 2019,
+      rq: 34,
+      bodyType: "Combi",
+      tyreType: "All-Surface",
+      groundClearance: "Medium",
+      tags: ["4x4", "Euro"],
+    });
+    const allroadDna = resolveCarVisualDna(streetAllSurface);
+    expect(allroadDna.hasOffroadKit).toBe(false);
+    expect(allroadDna.tireStyle).toBe("all_surface");
+  });
+
+  it("handles Ferrari FF, custom Ferrari FF Off-Road, Raptor Rally, G-Wagon 6x6, EVs, and open-wheelers", () => {
+    const ferrariFf = BASE_CAR_CATALOG.find((c) => c.id === "b5_ferrari_ff_660")!;
+    expect(ferrariFf).toBeDefined();
+    expect(resolveCarVisualDna(ferrariFf).silhouette).toBe("hero_ferrari_ff");
+    expect(resolveCarVisualDna(ferrariFf).hasOffroadKit).toBe(false);
+
+    const customFfOffroad = makeCustomCar({
+      make: "Ferrari",
+      model: "FF Off-Road Safari",
+      year: 2016,
+      rq: 75,
+      bodyType: "Combi",
+      tyreType: "Off-Road",
+      groundClearance: "Medium",
+      tags: ["Off-Road", "V12"],
+    });
+    const ffOffDna = resolveCarVisualDna(customFfOffroad);
+    expect(ffOffDna.silhouette).toBe("hero_ferrari_ff");
+    expect(ffOffDna.hasOffroadKit).toBe(true);
+
+    const rallyRaptor = makeCustomCar({
+      make: "Ford",
+      model: "F-150 Raptor Rally Raid",
+      year: 2023,
+      rq: 68,
+      bodyType: "Rally",
+      tyreType: "Off-Road",
+      groundClearance: "High",
+      tags: ["Rally", "Off-Road"],
+    });
+    const raptorDna = resolveCarVisualDna(rallyRaptor);
+    expect(raptorDna.silhouette).toBe("trophy_truck");
+    expect(raptorDna.hasOffroadKit).toBe(true);
+
+    const g6x6 = BASE_CAR_CATALOG.find((c) => /6x6/i.test(c.model))!;
+    expect(g6x6).toBeDefined();
+    const g6x6Dna = resolveCarVisualDna(g6x6);
+    expect(g6x6Dna.silhouette).toBe("hero_gwagon_6x6");
+    expect(g6x6Dna.wheelCount).toBe(6);
+
+    const tesla = makeCustomCar({
+      make: "Tesla",
+      model: "Model S Plaid",
+      year: 2022,
+      rq: 90,
+      bodyType: "Sedan",
+      tags: ["EV"],
+    });
+    expect(resolveCarVisualDna(tesla).isElectric).toBe(true);
+    expect(resolveCarVisualDna(tesla).exhaustMode).toBe("none");
+  });
+
+  it("respects explicit visualPreset override from Admin UI", () => {
+    const customCar = makeCustomCar({
+      make: "Custom",
+      model: "My Special Build",
+      visualPreset: "hero_gwagon_6x6",
+    });
+    const dna = resolveCarVisualDna(customCar);
+    expect(dna.silhouette).toBe("hero_gwagon_6x6");
+    expect(dna.wheelCount).toBe(6);
+  });
+
+  it("builds valid 3D meshes for all catalog cars without errors", () => {
+    expect(BASE_CAR_CATALOG.length).toBeGreaterThanOrEqual(1470);
+    // Test DNA resolution across the entire 1,474+ car catalog
+    const silhouettesSeen = new Set<string>();
+    for (const car of BASE_CAR_CATALOG) {
+      const dna = resolveCarVisualDna(car);
+      silhouettesSeen.add(dna.silhouette);
+      expect(dna.dimensions.length).toBeGreaterThan(2.5);
+      expect(dna.dimensions.width).toBeGreaterThan(1.4);
+      expect(dna.dimensions.wheelRadius).toBeGreaterThan(0.2);
+    }
+    expect(silhouettesSeen.size).toBeGreaterThanOrEqual(25);
+
+    // Build real Three.js rigs for one representative car of each seen silhouette
+    const builtSeen = new Set<string>();
+    for (const car of BASE_CAR_CATALOG) {
+      const dna = resolveCarVisualDna(car);
+      if (builtSeen.has(dna.silhouette)) continue;
+      builtSeen.add(dna.silhouette);
+      const rig = createCarModel3D(car, true);
+      expect(rig.wheels.length).toBe(dna.wheelCount);
+      expect(rig.frontSteerPivots.length).toBe(2);
+      rig.setSteering(0.2);
+      rig.setBraking(true);
+      rig.setBoostFlash?.(true);
+      rig.setNightMode(true);
+      rig.dispose();
+    }
+  });
+});
