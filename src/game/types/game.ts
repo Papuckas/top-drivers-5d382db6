@@ -171,11 +171,17 @@ export interface CampaignStage {
 
 export interface RaceRequirements {
   driveType?: DriveType;
+  driveTypes?: DriveType[];
   tyreType?: TyreType;
+  tyreTypes?: TyreType[];
   groundClearance?: GroundClearance;
+  groundClearances?: GroundClearance[];
   bodyType?: BodyType;
+  bodyTypes?: BodyType[];
   rarity?: RarityTier;
+  rarities?: RarityTier[];
   country?: CountryCode;
+  countries?: CountryCode[];
   minYear?: number;
   maxYear?: number;
   maxWeightKg?: number;
