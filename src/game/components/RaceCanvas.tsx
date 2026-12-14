@@ -1075,18 +1075,8 @@ export const RaceCanvas: React.FC<RaceCanvasProps> = ({
     }
 
     const track3D = buildTrack3D(round.track);
-    const playerCar = createCarModel3D(
-      round.playerCar.bodyType,
-      round.playerCar.accentColor,
-      round.playerCar.groundClearance,
-      true,
-    );
-    const aiCar = createCarModel3D(
-      round.aiCar.bodyType,
-      round.aiCar.accentColor,
-      round.aiCar.groundClearance,
-      false,
-    );
+    const playerCar = createCarModel3D(round.playerCar, true);
+    const aiCar = createCarModel3D(round.aiCar, false);
 
     scene.add(track3D.group);
     scene.add(playerCar.root);
