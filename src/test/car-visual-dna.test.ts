@@ -267,4 +267,64 @@ describe("3D Car Visual DNA & Hero models", () => {
 
     expect(violations).toEqual([]);
   });
+
+  it("renders open-top cabrios and roadsters without a roof regardless of bodyType or Hero preset", async () => {
+    const THREE = await import("three");
+    const cabrio911 = BASE_CAR_CATALOG.find((c) => c.id === "porsche_911_turbo_s_992_cab")!;
+    const coupe911 = BASE_CAR_CATALOG.find((c) => c.id === "b5_porsche_718_spyder_base")!;
+    const mistral = BASE_CAR_CATALOG.find((c) => c.id === "bugatti_mistral")!;
+    const ferrari812 = BASE_CAR_CATALOG.find((c) => c.id === "b5_ferrari_812_gts")!;
+    expect(cabrio911).toBeDefined();
+    expect(mistral).toBeDefined();
+    expect(ferrari812).toBeDefined();
+
+    expect(resolveCarVisualDna(cabrio911).silhouette).toBe("hero_911");
+    expect(resolveCarVisualDna(cabrio911).isOpenTop).toBe(true);
+    expect(resolveCarVisualDna(coupe911).isOpenTop).toBe(false);
+    expect(resolveCarVisualDna(mistral).silhouette).toBe("hero_bugatti");
+    expect(resolveCarVisualDna(mistral).isOpenTop).toBe(true);
+    expect(resolveCarVisualDna(ferrari812).isOpenTop).toBe(true);
+
+    const customHatchCabrio = makeCustomCar({
+      make: "Volkswagen",
+      model: "Golf GTI",
+      bodyType: "Hatchback",
+      tags: ["Cabrio"],
+    });
+    const customSedanRoadster = makeCustomCar({
+      make: "BMW",
+      model: "330i",
+      bodyType: "Sedan",
+      tags: ["Roadster"],
+    });
+    expect(resolveCarVisualDna(customHatchCabrio).isOpenTop).toBe(true);
+    expect(resolveCarVisualDna(customSedanRoadster).isOpenTop).toBe(true);
+
+    // Verify open-top 911 is visibly lower (no closed roof!) and builds cleanly
+    const getVisibleMaxY = (group: InstanceType<typeof THREE.Group>) => {
+      group.updateMatrixWorld(true);
+      let maxY = -Infinity;
+      const b = new THREE.Box3();
+      group.traverse((obj) => {
+        if (obj instanceof THREE.Mesh && obj.visible && (!obj.parent || obj.parent.visible)) {
+          b.setFromObject(obj);
+          if (b.max.y > maxY) maxY = b.max.y;
+        }
+      });
+      return maxY;
+    };
+    const rigCabrio = createCarModel3D(cabrio911, false);
+    const rigCoupe = createCarModel3D(coupe911, false);
+    expect(getVisibleMaxY(rigCabrio.chassisGroup)).toBeLessThan(
+      getVisibleMaxY(rigCoupe.chassisGroup),
+    );
+    rigCabrio.dispose();
+    rigCoupe.dispose();
+
+    for (const c of [mistral, ferrari812, customHatchCabrio, customSedanRoadster]) {
+      const rig = createCarModel3D(c, false);
+      expect(rig.wheels.length).toBe(4);
+      rig.dispose();
+    }
+  });
 });
