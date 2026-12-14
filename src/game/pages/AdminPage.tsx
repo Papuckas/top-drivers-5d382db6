@@ -1,11 +1,29 @@
-import { AdventAdminEditor } from '../components/AdventAdminEditor';
-import { RaceSeriesAdminEditor } from '../components/RaceSeriesAdminEditor';
-import { Button } from '@/components/ui/button';
-import React, { useMemo, useState } from 'react';
-import { Plus, Upload, Trash2, Download, Check, Copy, Pencil, RotateCcw, Save, X, ShieldCheck, Lock } from 'lucide-react';
-import { CarCard } from '../components/CarCard';
-import { CarFilterBar } from '../components/CarFilterBar';
-import { CarFilterState, DEFAULT_CAR_FILTERS, matchesCarFilters, sortCarSpecs } from '../engine/carFilters';
+import { AdventAdminEditor } from "../components/AdventAdminEditor";
+import { RaceSeriesAdminEditor } from "../components/RaceSeriesAdminEditor";
+import { Button } from "@/components/ui/button";
+import React, { useMemo, useState } from "react";
+import {
+  Plus,
+  Upload,
+  Trash2,
+  Download,
+  Check,
+  Copy,
+  Pencil,
+  RotateCcw,
+  Save,
+  X,
+  ShieldCheck,
+  Lock,
+} from "lucide-react";
+import { CarCard } from "../components/CarCard";
+import { CarFilterBar } from "../components/CarFilterBar";
+import {
+  CarFilterState,
+  DEFAULT_CAR_FILTERS,
+  matchesCarFilters,
+  sortCarSpecs,
+} from "../engine/carFilters";
 import {
   BODY_TYPE_LABELS_SK,
   CAR_CATALOG,
@@ -13,32 +31,55 @@ import {
   formatSpeed,
   RARITY_COLORS,
   RARITY_ORDER,
-} from '../data/cars';
-import { useGame } from '../state/gameStore';
+} from "../data/cars";
+import { CAR_VISUAL_PRESET_OPTIONS, resolveCarVisualDna } from "../engine/race3d/carVisualDna";
+import { useGame } from "../state/gameStore";
 import {
   BodyType,
   CarSpec,
+  CarVisualPresetId,
   CountryCode,
   DriveType,
   GroundClearance,
   RarityTier,
   TyreType,
-} from '../types/game';
+} from "../types/game";
 
-const COUNTRIES: CountryCode[] = ['USA', 'JPN', 'GER', 'GBR', 'ITA', 'FRA', 'SWE', 'KOR', 'CZE', 'AUS'];
-const BODY_TYPES: BodyType[] = ['Hatchback', 'Coupe', 'Sedan', 'Combi', 'Supercar', 'SUV', 'Rally', 'Pickup', 'Track'];
-const DRIVE_TYPES: DriveType[] = ['FWD', 'RWD', '4WD'];
-const TYRE_TYPES: TyreType[] = ['Slick', 'Performance', 'Standard', 'All-Surface', 'Off-Road'];
-const CLEARANCES: GroundClearance[] = ['Low', 'Medium', 'High'];
+const COUNTRIES: CountryCode[] = [
+  "USA",
+  "JPN",
+  "GER",
+  "GBR",
+  "ITA",
+  "FRA",
+  "SWE",
+  "KOR",
+  "CZE",
+  "AUS",
+];
+const BODY_TYPES: BodyType[] = [
+  "Hatchback",
+  "Coupe",
+  "Sedan",
+  "Combi",
+  "Supercar",
+  "SUV",
+  "Rally",
+  "Pickup",
+  "Track",
+];
+const DRIVE_TYPES: DriveType[] = ["FWD", "RWD", "4WD"];
+const TYRE_TYPES: TyreType[] = ["Slick", "Performance", "Standard", "All-Surface", "Off-Road"];
+const CLEARANCES: GroundClearance[] = ["Low", "Medium", "High"];
 
 function suggestRarityFromRq(rq: number): RarityTier {
-  if (rq <= 19) return 'Common';
-  if (rq <= 29) return 'Uncommon';
-  if (rq <= 39) return 'Rare';
-  if (rq <= 49) return 'Super Rare';
-  if (rq <= 69) return 'Ultra Rare';
-  if (rq <= 89) return 'Epic';
-  return 'Legendary';
+  if (rq <= 19) return "Common";
+  if (rq <= 29) return "Uncommon";
+  if (rq <= 39) return "Rare";
+  if (rq <= 49) return "Super Rare";
+  if (rq <= 69) return "Ultra Rare";
+  if (rq <= 89) return "Epic";
+  return "Legendary";
 }
 
 export const AdminPage: React.FC = () => {
@@ -56,34 +97,35 @@ export const AdminPage: React.FC = () => {
     grantCarToGarage,
   } = useGame();
 
-  const [tab, setTab] = useState<'create' | 'catalog' | 'bulk' | 'advent' | 'races'>('create');
-  const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [tab, setTab] = useState<"create" | "catalog" | "bulk" | "advent" | "races">("create");
+  const [statusMsg, setStatusMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [editingCarId, setEditingCarId] = useState<string | null>(null);
-  const [adminPass, setAdminPass] = useState('');
+  const [adminPass, setAdminPass] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
 
   // Form state for new / edited car (metric inputs)
-  const [make, setMake] = useState('Škoda');
-  const [model, setModel] = useState('Octavia RS Combi 245');
+  const [make, setMake] = useState("Škoda");
+  const [model, setModel] = useState("Octavia RS Combi 245");
   const [year, setYear] = useState(2023);
   const [rq, setRq] = useState(44);
-  const [rarity, setRarity] = useState<RarityTier>('Super Rare');
+  const [rarity, setRarity] = useState<RarityTier>("Super Rare");
   const [topSpeedKmh, setTopSpeedKmh] = useState(250);
   const [accel0to100, setAccel0to100] = useState(5.9);
   const [handling, setHandling] = useState(84);
   const [mra, setMra] = useState(76);
   const [weightKg, setWeightKg] = useState(1465);
   const [ola, setOla] = useState(1.03);
-  const [driveType, setDriveType] = useState<DriveType>('FWD');
-  const [tyreType, setTyreType] = useState<TyreType>('Performance');
-  const [groundClearance, setGroundClearance] = useState<GroundClearance>('Medium');
+  const [driveType, setDriveType] = useState<DriveType>("FWD");
+  const [tyreType, setTyreType] = useState<TyreType>("Performance");
+  const [groundClearance, setGroundClearance] = useState<GroundClearance>("Medium");
   const [hasAbs, setHasAbs] = useState(true);
   const [hasTc, setHasTc] = useState(true);
-  const [country, setCountry] = useState<CountryCode>('CZE');
-  const [bodyType, setBodyType] = useState<BodyType>('Combi');
-  const [tagsText, setTagsText] = useState('Euro, City');
-  const [accentColor, setAccentColor] = useState('#10B981');
-  const [imageUrl, setImageUrl] = useState('');
+  const [country, setCountry] = useState<CountryCode>("CZE");
+  const [bodyType, setBodyType] = useState<BodyType>("Combi");
+  const [tagsText, setTagsText] = useState("Euro, City");
+  const [accentColor, setAccentColor] = useState("#10B981");
+  const [visualPreset, setVisualPreset] = useState<CarVisualPresetId>("auto");
+  const [imageUrl, setImageUrl] = useState("");
   const [alsoAddToGarage, setAlsoAddToGarage] = useState(true);
 
   // Catalog multi-filter
@@ -91,12 +133,12 @@ export const AdminPage: React.FC = () => {
   const [grantedId, setGrantedId] = useState<string | null>(null);
 
   // Bulk import / SQL export
-  const [bulkInput, setBulkInput] = useState('');
+  const [bulkInput, setBulkInput] = useState("");
   const [copiedSql, setCopiedSql] = useState(false);
 
   const customIds = useMemo(
     () => new Set((profile.customCars ?? []).map((c) => c.id)),
-    [profile.customCars]
+    [profile.customCars],
   );
 
   const overrideMap = profile.carOverrides ?? {};
@@ -104,10 +146,10 @@ export const AdminPage: React.FC = () => {
   const previewCar: CarSpec = {
     id: `custom_${make}_${model}_${year}`
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_|_$/g, ''),
-    make: make.trim() || 'Značka',
-    model: model.trim() || 'Model',
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, ""),
+    make: make.trim() || "Značka",
+    model: model.trim() || "Model",
     year: Number(year) || 2024,
     rq: Math.max(10, Math.min(120, Number(rq) || 20)),
     rarity,
@@ -125,19 +167,21 @@ export const AdminPage: React.FC = () => {
     country,
     bodyType,
     tags: tagsText
-      .split(',')
+      .split(",")
       .map((t) => t.trim())
       .filter(Boolean),
     accentColor,
     imageUrl: imageUrl.trim() || undefined,
+    visualPreset: visualPreset === "auto" ? undefined : visualPreset,
   };
+  const previewDna = resolveCarVisualDna(previewCar);
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
+      if (typeof reader.result === "string") {
         setImageUrl(reader.result);
       }
     };
@@ -164,11 +208,12 @@ export const AdminPage: React.FC = () => {
     setHasTc(car.hasTc);
     setCountry(car.country);
     setBodyType(car.bodyType);
-    setTagsText(car.tags.join(', '));
+    setTagsText(car.tags.join(", "));
     setAccentColor(car.accentColor);
-    setImageUrl(car.imageUrl ?? '');
+    setImageUrl(car.imageUrl ?? "");
+    setVisualPreset(car.visualPreset ?? "auto");
     setStatusMsg(null);
-    setTab('create');
+    setTab("create");
   };
 
   const cancelEdit = () => {
@@ -180,27 +225,28 @@ export const AdminPage: React.FC = () => {
     if (!adminPass.trim()) return;
     setAdminBusy(true);
     setStatusMsg(null);
-    const res = adminConfigured
-      ? await unlockAdmin(adminPass)
-      : await claimAdmin(adminPass);
+    const res = adminConfigured ? await unlockAdmin(adminPass) : await claimAdmin(adminPass);
     setAdminBusy(false);
     if (!res.ok) {
-      setStatusMsg({ type: 'err', text: res.error ?? 'Overenie správcu zlyhalo.' });
+      setStatusMsg({ type: "err", text: res.error ?? "Overenie správcu zlyhalo." });
       return;
     }
-    setAdminPass('');
+    setAdminPass("");
     setStatusMsg({
-      type: 'ok',
+      type: "ok",
       text: adminConfigured
-        ? 'Režim správcu odomknutý. Všetky úpravy sa ukladajú globálne pre všetkých hráčov.'
-        : 'Heslo správcu bolo nastavené a režim správcu je aktívny.',
+        ? "Režim správcu odomknutý. Všetky úpravy sa ukladajú globálne pre všetkých hráčov."
+        : "Heslo správcu bolo nastavené a režim správcu je aktívny.",
     });
   };
 
   const handleCreateCar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!authUser?.isAdmin) {
-      setStatusMsg({ type: 'err', text: 'Pre globálnu úpravu katalógu najprv odomkni režim správcu.' });
+      setStatusMsg({
+        type: "err",
+        text: "Pre globálnu úpravu katalógu najprv odomkni režim správcu.",
+      });
       return;
     }
     if (!make.trim() || !model.trim()) return;
@@ -211,15 +257,15 @@ export const AdminPage: React.FC = () => {
       };
       const res = await updateCarSpec(updatedCar);
       if (!res.ok) {
-        setStatusMsg({ type: 'err', text: res.error ?? 'Uloženie zlyhalo.' });
+        setStatusMsg({ type: "err", text: res.error ?? "Uloženie zlyhalo." });
         return;
       }
       setStatusMsg({
-        type: 'ok',
+        type: "ok",
         text: `Údaje vozidla ${updatedCar.make} ${updatedCar.model} boli globálne uložené.`,
       });
       setEditingCarId(null);
-      setTab('catalog');
+      setTab("catalog");
       return;
     }
 
@@ -229,20 +275,20 @@ export const AdminPage: React.FC = () => {
     };
     const res = await addCustomCar(uniqueCar, alsoAddToGarage);
     if (!res.ok) {
-      setStatusMsg({ type: 'err', text: res.error ?? 'Pridanie vozidla zlyhalo.' });
+      setStatusMsg({ type: "err", text: res.error ?? "Pridanie vozidla zlyhalo." });
       return;
     }
     setStatusMsg({
-      type: 'ok',
+      type: "ok",
       text: `Vozidlo ${uniqueCar.make} ${uniqueCar.model} bolo pridané do globálneho katalógu${
-        alsoAddToGarage ? ' aj do Mojej garáže' : ''
+        alsoAddToGarage ? " aj do Mojej garáže" : ""
       }.`,
     });
   };
 
   const filteredCatalog = useMemo(() => {
     return CAR_CATALOG.filter((c) => matchesCarFilters(c, catalogFilters)).sort((a, b) =>
-      sortCarSpecs(a, b, catalogFilters.sortBy)
+      sortCarSpecs(a, b, catalogFilters.sortBy),
     );
   }, [catalogFilters, profile.customCars, profile.carOverrides]);
 
@@ -251,8 +297,8 @@ export const AdminPage: React.FC = () => {
       Common: 0,
       Uncommon: 0,
       Rare: 0,
-      'Super Rare': 0,
-      'Ultra Rare': 0,
+      "Super Rare": 0,
+      "Ultra Rare": 0,
       Epic: 0,
       Legendary: 0,
     };
@@ -265,7 +311,7 @@ export const AdminPage: React.FC = () => {
   const handleBulkImport = async () => {
     setStatusMsg(null);
     if (!authUser?.isAdmin) {
-      setStatusMsg({ type: 'err', text: 'Pre hromadný import najprv odomkni režim správcu.' });
+      setStatusMsg({ type: "err", text: "Pre hromadný import najprv odomkni režim správcu." });
       return;
     }
     const trimmed = bulkInput.trim();
@@ -273,24 +319,24 @@ export const AdminPage: React.FC = () => {
 
     try {
       let parsedList: Partial<CarSpec>[] = [];
-      if (trimmed.startsWith('[')) {
+      if (trimmed.startsWith("[")) {
         parsedList = JSON.parse(trimmed);
       } else {
         // Parse CSV lines (metric): make,model,year,rq,topSpeedKmh,accel0to100,handling,mra,weightKg,driveType,tyreType,groundClearance,country,bodyType
         const lines = trimmed
-          .split('\n')
+          .split("\n")
           .map((l) => l.trim())
           .filter(Boolean);
-        const startIdx = lines[0]?.toLowerCase().startsWith('make') ? 1 : 0;
+        const startIdx = lines[0]?.toLowerCase().startsWith("make") ? 1 : 0;
         parsedList = lines.slice(startIdx).map((line) => {
-          const cols = line.split(',').map((c) => c.trim());
+          const cols = line.split(",").map((c) => c.trim());
           const rqNum = Number(cols[3]) || 25;
           const kmh = Number(cols[4]) || 210;
           const sec100 = Number(cols[5]) || 6.8;
           const kg = Number(cols[8]) || 1360;
           return {
-            make: cols[0] || 'Custom',
-            model: cols[1] || 'Model',
+            make: cols[0] || "Custom",
+            model: cols[1] || "Model",
             year: Number(cols[2]) || 2020,
             rq: rqNum,
             rarity: suggestRarityFromRq(rqNum),
@@ -299,11 +345,11 @@ export const AdminPage: React.FC = () => {
             handling: Number(cols[6]) || 78,
             mra: Number(cols[7]) || 70,
             weightLbs: Math.round(kg / 0.453592),
-            driveType: (cols[9] as DriveType) || 'RWD',
-            tyreType: (cols[10] as TyreType) || 'Performance',
-            groundClearance: (cols[11] as GroundClearance) || 'Medium',
-            country: (cols[12] as CountryCode) || 'GER',
-            bodyType: (cols[13] as BodyType) || 'Coupe',
+            driveType: (cols[9] as DriveType) || "RWD",
+            tyreType: (cols[10] as TyreType) || "Performance",
+            groundClearance: (cols[11] as GroundClearance) || "Medium",
+            country: (cols[12] as CountryCode) || "GER",
+            bodyType: (cols[13] as BodyType) || "Coupe",
           };
         });
       }
@@ -322,43 +368,49 @@ export const AdminPage: React.FC = () => {
               p.id ||
               `imp_${p.make}_${p.model}_${Date.now()}_${idx}`
                 .toLowerCase()
-                .replace(/[^a-z0-9]+/g, '_'),
+                .replace(/[^a-z0-9]+/g, "_"),
             make: String(p.make),
             model: String(p.model),
             year: Number(p.year) || 2020,
             rq: rVal,
             rarity: p.rarity || suggestRarityFromRq(rVal),
             topSpeedMph:
-              p.topSpeedMph ?? (rawAny.topSpeedKmh ? Number((rawAny.topSpeedKmh / 1.60934).toFixed(1)) : 130),
+              p.topSpeedMph ??
+              (rawAny.topSpeedKmh ? Number((rawAny.topSpeedKmh / 1.60934).toFixed(1)) : 130),
             accel0to60:
-              p.accel0to60 ?? (rawAny.accel0to100 ? Number((rawAny.accel0to100 / 1.038).toFixed(2)) : 6.5),
+              p.accel0to60 ??
+              (rawAny.accel0to100 ? Number((rawAny.accel0to100 / 1.038).toFixed(2)) : 6.5),
             handling: Number(p.handling) || 78,
             mra: Number(p.mra) || 70,
             weightLbs:
               p.weightLbs ?? (rawAny.weightKg ? Math.round(rawAny.weightKg / 0.453592) : 3000),
             ola: Number(p.ola) || 1.0,
-            driveType: p.driveType || 'RWD',
-            tyreType: p.tyreType || 'Performance',
-            groundClearance: p.groundClearance || 'Medium',
+            driveType: p.driveType || "RWD",
+            tyreType: p.tyreType || "Performance",
+            groundClearance: p.groundClearance || "Medium",
             hasAbs: p.hasAbs ?? true,
             hasTc: p.hasTc ?? true,
-            country: p.country || 'GER',
-            bodyType: p.bodyType || 'Coupe',
-            tags: Array.isArray(p.tags) ? p.tags : ['Custom'],
-            accentColor: p.accentColor || '#F59E0B',
+            country: p.country || "GER",
+            bodyType: p.bodyType || "Coupe",
+            tags: Array.isArray(p.tags) ? p.tags : ["Custom"],
+            accentColor: p.accentColor || "#F59E0B",
             imageUrl: p.imageUrl,
+            visualPreset: p.visualPreset,
           };
         });
 
       const res = await importCustomCars(validCars, alsoAddToGarage);
       if (!res.ok) {
-        setStatusMsg({ type: 'err', text: res.error ?? 'Import zlyhal.' });
+        setStatusMsg({ type: "err", text: res.error ?? "Import zlyhal." });
         return;
       }
-      setStatusMsg({ type: 'ok', text: `Úspešne globálne naimportovaných ${res.count} vozidiel.` });
-      setBulkInput('');
+      setStatusMsg({ type: "ok", text: `Úspešne globálne naimportovaných ${res.count} vozidiel.` });
+      setBulkInput("");
     } catch {
-      setStatusMsg({ type: 'err', text: 'Chyba pri spracovaní JSON/CSV vstupu. Skontroluj formát.' });
+      setStatusMsg({
+        type: "err",
+        text: "Chyba pri spracovaní JSON/CSV vstupu. Skontroluj formát.",
+      });
     }
   };
 
@@ -366,9 +418,9 @@ export const AdminPage: React.FC = () => {
     const esc = (v: string) => v.replace(/'/g, "''");
     const rows = CAR_CATALOG.map(
       (c) =>
-        `('${esc(c.make)}', '${esc(c.model)}', ${c.year}, ${c.rq}, '${c.rarity}', ${Math.round(c.topSpeedMph * 1.60934)}, ${(c.accel0to60 * 1.038).toFixed(2)}, ${c.handling}, ${c.mra}, ${Math.round(c.weightLbs * 0.453592)}, '${c.driveType}', '${c.tyreType}', '${c.groundClearance}', ${c.hasAbs ? 1 : 0}, ${c.hasTc ? 1 : 0}, ${c.imageUrl && !c.imageUrl.startsWith('data:') ? `'${esc(c.imageUrl)}'` : 'NULL'})`
+        `('${esc(c.make)}', '${esc(c.model)}', ${c.year}, ${c.rq}, '${c.rarity}', ${Math.round(c.topSpeedMph * 1.60934)}, ${(c.accel0to60 * 1.038).toFixed(2)}, ${c.handling}, ${c.mra}, ${Math.round(c.weightLbs * 0.453592)}, '${c.driveType}', '${c.tyreType}', '${c.groundClearance}', ${c.hasAbs ? 1 : 0}, ${c.hasTc ? 1 : 0}, ${c.imageUrl && !c.imageUrl.startsWith("data:") ? `'${esc(c.imageUrl)}'` : "NULL"})`,
     );
-    return `INSERT INTO cars (make, model, year, rq, rarity, top_speed_kmh, accel_0_100, handling, mra, weight_kg, drive_type, tyre_type, ground_clearance, has_abs, has_tc, image_path) VALUES\n${rows.join(',\n')};`;
+    return `INSERT INTO cars (make, model, year, rq, rarity, top_speed_kmh, accel_0_100, handling, mra, weight_kg, drive_type, tyre_type, ground_clearance, has_abs, has_tc, image_path) VALUES\n${rows.join(",\n")};`;
   };
 
   const handleCopySql = () => {
@@ -379,11 +431,11 @@ export const AdminPage: React.FC = () => {
   };
 
   const handleDownloadSql = () => {
-    const blob = new Blob([generateMysqlSql()], { type: 'text/sql;charset=utf-8' });
+    const blob = new Blob([generateMysqlSql()], { type: "text/sql;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+    const a = document.createElement("a");
     a.href = url;
-    a.download = 'cars_catalog_seed.sql';
+    a.download = "cars_catalog_seed.sql";
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -404,7 +456,7 @@ export const AdminPage: React.FC = () => {
         <div className="flex flex-wrap gap-3 text-xs text-slate-300 tabular-nums">
           {RARITY_ORDER.map((r) => (
             <span key={r}>
-              <span className={RARITY_COLORS[r].text}>{r}</span>:{' '}
+              <span className={RARITY_COLORS[r].text}>{r}</span>:{" "}
               <strong className="font-mono">{rarityCounts[r]}</strong>
             </span>
           ))}
@@ -422,13 +474,13 @@ export const AdminPage: React.FC = () => {
             <div>
               <div className="text-sm font-semibold text-white">
                 {adminConfigured
-                  ? 'Overenie správcu pre globálne úpravy katalógu'
-                  : 'Prvotné nastavenie hesla správcu'}
+                  ? "Overenie správcu pre globálne úpravy katalógu"
+                  : "Prvotné nastavenie hesla správcu"}
               </div>
               <div className="text-xs text-slate-300 mt-0.5">
                 {adminConfigured
-                  ? 'Katalóg môžeš prezerať. Na pridávanie alebo úpravu vozidiel pre všetkých hráčov zadaj heslo správcu.'
-                  : 'Zatiaľ nie je nastavené heslo správcu. Zadaním hesla (min. 6 znakov) si odomkneš správu globálneho katalógu.'}
+                  ? "Katalóg môžeš prezerať. Na pridávanie alebo úpravu vozidiel pre všetkých hráčov zadaj heslo správcu."
+                  : "Zatiaľ nie je nastavené heslo správcu. Zadaním hesla (min. 6 znakov) si odomkneš správu globálneho katalógu."}
               </div>
             </div>
           </div>
@@ -440,7 +492,7 @@ export const AdminPage: React.FC = () => {
               minLength={6}
               value={adminPass}
               onChange={(e) => setAdminPass(e.target.value)}
-              placeholder={adminConfigured ? 'Heslo správcu...' : 'Nové heslo (min. 6 znakov)'}
+              placeholder={adminConfigured ? "Heslo správcu..." : "Nové heslo (min. 6 znakov)"}
               className="px-3 py-2 rounded-lg border border-slate-700 bg-[#0E1219] text-xs text-white placeholder:text-slate-500"
             />
             <button
@@ -448,14 +500,17 @@ export const AdminPage: React.FC = () => {
               disabled={adminBusy}
               className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
-              {adminBusy ? 'Overujem...' : adminConfigured ? 'Odomknúť' : 'Nastaviť heslo'}
+              {adminBusy ? "Overujem..." : adminConfigured ? "Odomknúť" : "Nastaviť heslo"}
             </button>
           </div>
         </form>
       ) : (
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/25 px-4 py-2.5 flex items-center gap-2 text-xs text-emerald-300">
           <ShieldCheck className="w-4 h-4 shrink-0" />
-          <span>Overený správca · Všetky úpravy vozidiel a fotiek sa ukladajú globálne pre všetkých hráčov.</span>
+          <span>
+            Overený správca · Všetky úpravy vozidiel a fotiek sa ukladajú globálne pre všetkých
+            hráčov.
+          </span>
         </div>
       )}
 
@@ -463,49 +518,51 @@ export const AdminPage: React.FC = () => {
       <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#141922] border border-slate-800">
         <button
           type="button"
-          onClick={() => setTab('create')}
+          onClick={() => setTab("create")}
           className={`px-4 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-            tab === 'create' ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+            tab === "create" ? "bg-amber-500 text-slate-950" : "text-slate-300 hover:text-white"
           }`}
         >
-          {editingCarId ? 'Upraviť vozidlo' : 'Pridať nové vozidlo'}
+          {editingCarId ? "Upraviť vozidlo" : "Pridať nové vozidlo"}
         </button>
         <button
           type="button"
-          onClick={() => setTab('catalog')}
+          onClick={() => setTab("catalog")}
           className={`px-4 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-            tab === 'catalog' ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+            tab === "catalog" ? "bg-amber-500 text-slate-950" : "text-slate-300 hover:text-white"
           }`}
         >
           Celý katalóg ({CAR_CATALOG.length})
         </button>
         <button
           type="button"
-          onClick={() => setTab('bulk')}
+          onClick={() => setTab("bulk")}
           className={`px-4 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-            tab === 'bulk' ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+            tab === "bulk" ? "bg-amber-500 text-slate-950" : "text-slate-300 hover:text-white"
           }`}
         >
           Hromadný Import & MySQL Export
         </button>
         <button
           type="button"
-          onClick={() => setTab('advent')}
+          onClick={() => setTab("advent")}
           className={`px-4 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-            tab === 'advent' ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+            tab === "advent" ? "bg-amber-500 text-slate-950" : "text-slate-300 hover:text-white"
           }`}
         >
           Adventný kalendár
         </button>
-        <Button variant={tab === 'races' ? 'default' : 'ghost'} onClick={() => setTab('races')}>Tematické závody</Button>
+        <Button variant={tab === "races" ? "default" : "ghost"} onClick={() => setTab("races")}>
+          Tematické závody
+        </Button>
       </div>
 
       {statusMsg && (
         <div
           className={`rounded-xl border px-4 py-3 text-sm flex items-center justify-between ${
-            statusMsg.type === 'err'
-              ? 'border-rose-500/40 bg-rose-950/35 text-rose-200'
-              : 'border-emerald-500/40 bg-emerald-950/30 text-emerald-200'
+            statusMsg.type === "err"
+              ? "border-rose-500/40 bg-rose-950/35 text-rose-200"
+              : "border-emerald-500/40 bg-emerald-950/30 text-emerald-200"
           }`}
         >
           <span>{statusMsg.text}</span>
@@ -519,11 +576,11 @@ export const AdminPage: React.FC = () => {
         </div>
       )}
 
-      {tab === 'advent' && <AdventAdminEditor />}
-      {tab === 'races' && <RaceSeriesAdminEditor />}
+      {tab === "advent" && <AdventAdminEditor />}
+      {tab === "races" && <RaceSeriesAdminEditor />}
 
       {/* TAB 1: CREATE OR EDIT VEHICLE */}
-      {tab === 'create' && (
+      {tab === "create" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             onSubmit={handleCreateCar}
@@ -532,9 +589,7 @@ export const AdminPage: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl font-bold text-white">
-                  {editingCarId
-                    ? `Úprava vozidla: ${make} ${model}`
-                    : 'Parametre nového vozidla'}
+                  {editingCarId ? `Úprava vozidla: ${make} ${model}` : "Parametre nového vozidla"}
                 </h2>
                 {editingCarId && (
                   <p className="text-xs text-amber-300 mt-0.5">
@@ -766,17 +821,39 @@ export const AdminPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
               <div className="sm:col-span-2">
-                <label className="block text-xs text-slate-400 mb-1">
-                  Tagy (oddelené čiarkou)
-                </label>
+                <label className="block text-xs text-slate-400 mb-1">Tagy (oddelené čiarkou)</label>
                 <input
                   type="text"
                   value={tagsText}
                   onChange={(e) => setTagsText(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-slate-700 bg-[#0E1219] text-sm text-white"
                 />
+              </div>
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">3D Vizuálny štýl</label>
+                <select
+                  value={visualPreset}
+                  onChange={(e) => setVisualPreset(e.target.value as CarVisualPresetId)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-700 bg-[#0E1219] text-sm text-white"
+                >
+                  <option value="auto">Automaticky (podľa DNA)</option>
+                  <optgroup label="Hero modely">
+                    {CAR_VISUAL_PRESET_OPTIONS.filter((o) => o.group === "hero").map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.labelSk}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Siluety karosérie">
+                    {CAR_VISUAL_PRESET_OPTIONS.filter((o) => o.group === "silhouette").map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.labelSk}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
               </div>
               <div>
                 <label className="block text-xs text-slate-400 mb-1">Farba siluety</label>
@@ -787,6 +864,18 @@ export const AdminPage: React.FC = () => {
                   className="w-full h-10 rounded-lg border border-slate-700 bg-[#0E1219] p-1 cursor-pointer"
                 />
               </div>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-[#0E1219] px-3 py-2 text-xs text-slate-300 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span>
+                3D model: <strong className="text-amber-300">{previewDna.presetLabelSk}</strong>
+              </span>
+              <span>Nápravy: {previewDna.wheelCount === 6 ? "6×6 (3 nápravy)" : "4 kolesá"}</span>
+              {previewDna.hasOffroadKit && (
+                <span className="text-emerald-300">Offroad / Rally kit aktívny</span>
+              )}
+              {previewDna.isElectric && (
+                <span className="text-sky-300">Elektromobil (bez výfuku)</span>
+              )}
             </div>
 
             {/* Image Upload / URL */}
@@ -856,7 +945,7 @@ export const AdminPage: React.FC = () => {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-semibold transition-colors cursor-pointer"
               >
                 {editingCarId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                {editingCarId ? 'Uložiť zmeny vozidla' : 'Uložiť vozidlo do hry'}
+                {editingCarId ? "Uložiť zmeny vozidla" : "Uložiť vozidlo do hry"}
               </button>
             </div>
           </form>
@@ -875,7 +964,7 @@ export const AdminPage: React.FC = () => {
       )}
 
       {/* TAB 2: FULL CATALOG */}
-      {tab === 'catalog' && (
+      {tab === "catalog" && (
         <div className="space-y-4">
           <CarFilterBar
             filters={catalogFilters}
@@ -914,9 +1003,9 @@ export const AdminPage: React.FC = () => {
                           </div>
                           <div className="text-[11px] text-slate-400">
                             {car.year} · {car.country} · {BODY_TYPE_LABELS_SK[car.bodyType]}
-                            {isCustom ? ' · Vlastné (Admin)' : ''}
-                            {isOverridden ? ' · Upravené' : ''}
-                            {car.imageUrl ? ' · Má fotku' : ''}
+                            {isCustom ? " · Vlastné (Admin)" : ""}
+                            {isOverridden ? " · Upravené" : ""}
+                            {car.imageUrl ? " · Má fotku" : ""}
                           </div>
                         </td>
                         <td className="py-2.5 px-3 font-mono font-bold text-white">{car.rq}</td>
@@ -954,23 +1043,29 @@ export const AdminPage: React.FC = () => {
                               }}
                               className="px-2.5 py-1 rounded bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-medium transition-colors cursor-pointer"
                             >
-                              {justGranted ? 'Pridané' : '+ Do garáže'}
+                              {justGranted ? "Pridané" : "+ Do garáže"}
                             </button>
                             {isOverridden && (
                               <button
                                 type="button"
                                 onClick={async () => {
                                   if (!authUser?.isAdmin) {
-                                    setStatusMsg({ type: 'err', text: 'Pre obnovenie údajov najprv odomkni režim správcu.' });
+                                    setStatusMsg({
+                                      type: "err",
+                                      text: "Pre obnovenie údajov najprv odomkni režim správcu.",
+                                    });
                                     return;
                                   }
                                   const res = await resetCarOverride(car.id);
                                   if (!res.ok) {
-                                    setStatusMsg({ type: 'err', text: res.error ?? 'Obnovenie zlyhalo.' });
+                                    setStatusMsg({
+                                      type: "err",
+                                      text: res.error ?? "Obnovenie zlyhalo.",
+                                    });
                                     return;
                                   }
                                   setStatusMsg({
-                                    type: 'ok',
+                                    type: "ok",
                                     text: `Pôvodné údaje pre ${car.make} ${car.model} boli obnovené.`,
                                   });
                                 }}
@@ -985,17 +1080,28 @@ export const AdminPage: React.FC = () => {
                                 type="button"
                                 onClick={async () => {
                                   if (!authUser?.isAdmin) {
-                                    setStatusMsg({ type: 'err', text: 'Pre zmazanie vozidla najprv odomkni režim správcu.' });
+                                    setStatusMsg({
+                                      type: "err",
+                                      text: "Pre zmazanie vozidla najprv odomkni režim správcu.",
+                                    });
                                     return;
                                   }
-                                  if (!window.confirm(`Definitívne odstrániť ${car.make} ${car.model} z hry aj zo všetkých účtov? Tento krok sa nedá vrátiť.`)) return;
+                                  if (
+                                    !window.confirm(
+                                      `Definitívne odstrániť ${car.make} ${car.model} z hry aj zo všetkých účtov? Tento krok sa nedá vrátiť.`,
+                                    )
+                                  )
+                                    return;
                                   const res = await deleteCustomCar(car.id);
                                   if (!res.ok) {
-                                    setStatusMsg({ type: 'err', text: res.error ?? 'Zmazanie zlyhalo.' });
+                                    setStatusMsg({
+                                      type: "err",
+                                      text: res.error ?? "Zmazanie zlyhalo.",
+                                    });
                                     return;
                                   }
                                   setStatusMsg({
-                                    type: 'ok',
+                                    type: "ok",
                                     text: `Vozidlo ${car.make} ${car.model} bolo odstránené z globálneho katalógu.`,
                                   });
                                 }}
@@ -1018,14 +1124,14 @@ export const AdminPage: React.FC = () => {
       )}
 
       {/* TAB 3: BULK IMPORT & SQL EXPORT */}
-      {tab === 'bulk' && (
+      {tab === "bulk" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="rounded-2xl border border-slate-800 bg-[#141922] p-6 space-y-4">
             <h2 className="font-display text-2xl font-bold text-white">
               Hromadný Import (CSV alebo JSON)
             </h2>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Vlož pole JSON objektov alebo CSV riadky vo formáte:{' '}
+              Vlož pole JSON objektov alebo CSV riadky vo formáte:{" "}
               <code className="font-mono text-amber-300">
                 make,model,year,rq,topSpeedKmh,accel0to100,handling,mra,weightKg,driveType,tyreType,groundClearance,country,bodyType
               </code>
@@ -1063,10 +1169,10 @@ export const AdminPage: React.FC = () => {
               Export katalógu pre MySQL / MariaDB
             </h2>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Vygeneruje kompletný SQL <code className="font-mono text-slate-200">INSERT</code>{' '}
-              skript pre všetkých <strong className="text-white">{CAR_CATALOG.length}</strong>{' '}
-              vozidiel priamo do tvojej tabuľky <code className="font-mono text-slate-200">cars</code>{' '}
-              pre PHP backend.
+              Vygeneruje kompletný SQL <code className="font-mono text-slate-200">INSERT</code>{" "}
+              skript pre všetkých <strong className="text-white">{CAR_CATALOG.length}</strong>{" "}
+              vozidiel priamo do tvojej tabuľky{" "}
+              <code className="font-mono text-slate-200">cars</code> pre PHP backend.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <button
@@ -1082,8 +1188,12 @@ export const AdminPage: React.FC = () => {
                 onClick={handleCopySql}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium transition-colors cursor-pointer"
               >
-                {copiedSql ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                {copiedSql ? 'Skopírované' : 'Kopírovať SQL do schránky'}
+                {copiedSql ? (
+                  <Check className="w-4 h-4 text-emerald-400" />
+                ) : (
+                  <Copy className="w-4 h-4" />
+                )}
+                {copiedSql ? "Skopírované" : "Kopírovať SQL do schránky"}
               </button>
             </div>
           </div>
