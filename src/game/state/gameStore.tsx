@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { GameContext } from './gameContext';
-export { useGame } from './gameContext';
+import React, { useEffect, useRef, useState } from "react";
+import { GameContext } from "./gameContext";
+export { useGame } from "./gameContext";
 import {
   CAR_BY_ID,
   CAR_CATALOG,
@@ -9,16 +9,16 @@ import {
   MAX_BRANCH_LEVEL,
   MAX_TOTAL_UPGRADES,
   syncCustomCars,
-} from '../data/cars';
-import { PACK_BY_ID, rollPackCards, STARTER_GARAGE_CAR_IDS } from '../data/campaign';
-import { TRACK_BY_ID } from '../data/tracks';
+} from "../data/cars";
+import { PACK_BY_ID, rollPackCards, STARTER_GARAGE_CAR_IDS } from "../data/campaign";
+import { TRACK_BY_ID } from "../data/tracks";
 import {
   applyActionToDailyMissions,
   applyMatchToDailyMissions,
   syncDailyMissions,
-} from '../engine/dailyMissions';
-import { computeMatchXp, getLevelProgress } from '../engine/progression';
-import { acceptParkedCar, sellParkedCar } from '../engine/parking';
+} from "../engine/dailyMissions";
+import { computeMatchXp, getLevelProgress } from "../engine/progression";
+import { acceptParkedCar, sellParkedCar } from "../engine/parking";
 import {
   applyAdventGrant,
   DEFAULT_ADVENT_DAYS,
@@ -26,8 +26,9 @@ import {
   getClaimedAdventDays,
   normalizeAdventDays,
   rollAdventRewards,
-} from '../engine/advent';
-import { generateRandomRaceScenario } from '../engine/randomizer';
+} from "../engine/advent";
+import { generateRandomRaceScenario } from "../engine/randomizer";
+import { compactCatalogPayload } from "../lib/imageCompression";
 import {
   claimAdminPasscode,
   fetchAdventCalendar,
@@ -43,7 +44,7 @@ import {
   saveGlobalCatalog,
   removeCatalogCar,
   saveProfileToServer,
-} from '../lib/api';
+} from "../lib/api";
 import {
   AdventDays,
   AdventGrant,
@@ -56,13 +57,13 @@ import {
   PlayerProfile,
   PlayerSettings,
   RaceScenario,
-} from '../types/game';
+} from "../types/game";
 
 function makeInstanceId(carId: string): string {
   return `${carId}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export function createInitialProfile(username = 'Jazdec'): PlayerProfile {
+export function createInitialProfile(username = "Jazdec"): PlayerProfile {
   return {
     username,
     cash: 5000,
@@ -73,7 +74,7 @@ export function createInitialProfile(username = 'Jazdec'): PlayerProfile {
     randomRaceWins: 0,
     completedCampaignIds: [],
     completedChallengeIds: [],
-    unopenedPacks: ['plastics'],
+    unopenedPacks: ["plastics"],
     parking: [],
     garage: STARTER_GARAGE_CAR_IDS.map((carId) => ({
       instanceId: makeInstanceId(carId),
@@ -88,8 +89,8 @@ export function createInitialProfile(username = 'Jazdec'): PlayerProfile {
     carOverrides: {},
     activeRandomScenario: null,
     settings: {
-      speedUnit: 'kmh',
-      weightUnit: 'kg',
+      speedUnit: "kmh",
+      weightUnit: "kg",
       animSpeed: 1,
       fps: 60,
       soundEnabled: true,
@@ -101,7 +102,7 @@ function normalizeLoadedProfile(
   raw: Partial<PlayerProfile> | null | undefined,
   globalCustomCars: CarSpec[],
   globalCarOverrides: Record<string, CarSpec>,
-  fallbackUsername = 'Jazdec'
+  fallbackUsername = "Jazdec",
 ): PlayerProfile {
   const base = createInitialProfile(fallbackUsername);
   if (!raw || !Array.isArray(raw.garage) || false) {
@@ -113,9 +114,7 @@ function normalizeLoadedProfile(
   }
 
   const existingXp =
-    typeof raw.xp === 'number' && raw.xp >= 0
-      ? raw.xp
-      : Math.max(0, (raw.matchesPlayed ?? 0) * 20);
+    typeof raw.xp === "number" && raw.xp >= 0 ? raw.xp : Math.max(0, (raw.matchesPlayed ?? 0) * 20);
   const lvlInfo = getLevelProgress(existingXp);
 
   return {
@@ -124,7 +123,11 @@ function normalizeLoadedProfile(
     username: raw.username || fallbackUsername,
     garage: raw.garage.filter((car) => Boolean(CAR_BY_ID[car.carId])),
     parking: (raw.parking ?? []).filter((car) => Boolean(CAR_BY_ID[car.carId])),
-    activeRandomScenario: raw.activeRandomScenario?.rounds.every((round) => CAR_BY_ID[round.aiCarId]) ? raw.activeRandomScenario : null,
+    activeRandomScenario: raw.activeRandomScenario?.rounds.every(
+      (round) => CAR_BY_ID[round.aiCarId],
+    )
+      ? raw.activeRandomScenario
+      : null,
     xp: existingXp,
     level: lvlInfo.level,
     rqLevel: Math.max(175, lvlInfo.rqLimit),
@@ -135,8 +138,8 @@ function normalizeLoadedProfile(
     settings: {
       ...base.settings,
       ...(raw.settings ?? {}),
-      speedUnit: 'kmh',
-      weightUnit: 'kg',
+      speedUnit: "kmh",
+      weightUnit: "kg",
     },
   };
 }
@@ -155,6 +158,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<PlayerProfile>(() => createInitialProfile());
   const skipNextAutoSaveRef = useRef(true);
   const saveTimerRef = useRef<number | null>(null);
+  const catalogLoadedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -167,14 +171,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loadedDeleted = cat.deletedCarIds ?? [];
         loadedCustom = Array.isArray(cat.customCars) ? cat.customCars : [];
         loadedOverrides =
-          cat.carOverrides && typeof cat.carOverrides === 'object' ? cat.carOverrides : {};
+          cat.carOverrides && typeof cat.carOverrides === "object" ? cat.carOverrides : {};
+        catalogLoadedRef.current = true;
       } catch {
-        // Fallback to empty global catalog
+        // Fallback to empty global catalog; catalogLoadedRef stays false so saves re-sync before writing
       }
 
       if (cancelled) return;
       syncCustomCars(loadedCustom, loadedOverrides, loadedDeleted);
-      setGlobalCatalog({ customCars: loadedCustom, carOverrides: loadedOverrides, deletedCarIds: loadedDeleted });
+      setGlobalCatalog({
+        customCars: loadedCustom,
+        carOverrides: loadedOverrides,
+        deletedCarIds: loadedDeleted,
+      });
 
       try {
         const savedAdvent = await fetchAdventCalendar();
@@ -200,8 +209,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             session.profile,
             loadedCustom,
             loadedOverrides,
-            session.user.username
-          )
+            session.user.username,
+          ),
         );
       }
       setAuthLoading(false);
@@ -213,7 +222,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
-    syncCustomCars(globalCatalog.customCars, globalCatalog.carOverrides, globalCatalog.deletedCarIds ?? []);
+    syncCustomCars(
+      globalCatalog.customCars,
+      globalCatalog.carOverrides,
+      globalCatalog.deletedCarIds ?? [],
+    );
   }, [globalCatalog]);
 
   // Debounced server save for authenticated user profile
@@ -239,7 +252,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (
     username: string,
-    password: string
+    password: string,
   ): Promise<{ ok: boolean; error?: string }> => {
     try {
       const cat = await fetchGlobalCatalog().catch(() => globalCatalog);
@@ -258,20 +271,23 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           res.profile,
           cat.customCars ?? [],
           cat.carOverrides ?? {},
-          res.user.username
-        )
+          res.user.username,
+        ),
       );
-      const adm = await fetchAdminStatus().catch(() => ({ configured: adminConfigured, isAdmin: false }));
+      const adm = await fetchAdminStatus().catch(() => ({
+        configured: adminConfigured,
+        isAdmin: false,
+      }));
       setAdminConfigured(adm.configured);
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : 'Prihlásenie zlyhalo.' };
+      return { ok: false, error: err instanceof Error ? err.message : "Prihlásenie zlyhalo." };
     }
   };
 
   const register = async (
     username: string,
-    password: string
+    password: string,
   ): Promise<{ ok: boolean; error?: string }> => {
     try {
       const cat = await fetchGlobalCatalog().catch(() => globalCatalog);
@@ -290,14 +306,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           res.profile,
           cat.customCars ?? [],
           cat.carOverrides ?? {},
-          res.user.username
-        )
+          res.user.username,
+        ),
       );
-      const adm = await fetchAdminStatus().catch(() => ({ configured: adminConfigured, isAdmin: false }));
+      const adm = await fetchAdminStatus().catch(() => ({
+        configured: adminConfigured,
+        isAdmin: false,
+      }));
       setAdminConfigured(adm.configured);
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : 'Registrácia zlyhala.' };
+      return { ok: false, error: err instanceof Error ? err.message : "Registrácia zlyhala." };
     }
   };
 
@@ -318,7 +337,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAuthUser((prev) => (prev ? { ...prev, isAdmin: true } : prev));
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : 'Nepodarilo sa nastaviť heslo.' };
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Nepodarilo sa nastaviť heslo.",
+      };
     }
   };
 
@@ -328,13 +350,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAuthUser((prev) => (prev ? { ...prev, isAdmin: true } : prev));
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : 'Nesprávne heslo správcu.' };
+      return { ok: false, error: err instanceof Error ? err.message : "Nesprávne heslo správcu." };
     }
   };
 
   const upgradeCar = (
     instanceId: string,
-    branch: 'engineLvl' | 'weightLvl' | 'chassisLvl'
+    branch: "engineLvl" | "weightLvl" | "chassisLvl",
   ): boolean => {
     let success = false;
     setProfile((prev) => {
@@ -358,7 +380,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...prev,
         cash: prev.cash - cost,
         garage: nextGarage,
-        dailyMissions: applyActionToDailyMissions(prev.dailyMissions, 'upgrade_cars', 1),
+        dailyMissions: applyActionToDailyMissions(prev.dailyMissions, "upgrade_cars", 1),
       };
     });
     return success;
@@ -385,9 +407,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const buyPack = (packId: string): { ok: boolean; cars: CarSpec[]; error?: string } => {
     const pack = PACK_BY_ID[packId];
-    if (!pack) return { ok: false, cars: [], error: 'Balíček neexistuje.' };
+    if (!pack) return { ok: false, cars: [], error: "Balíček neexistuje." };
     if (profile.cash < pack.price) {
-      return { ok: false, cars: [], error: 'Nedostatok financií (Cash).' };
+      return { ok: false, cars: [], error: "Nedostatok financií (Cash)." };
     }
 
     const cars = rollPackCards(packId, CAR_CATALOG);
@@ -404,7 +426,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...prev,
       cash: prev.cash - pack.price,
       parking: [...newItems, ...prev.parking],
-      dailyMissions: applyActionToDailyMissions(prev.dailyMissions, 'open_packs', 1),
+      dailyMissions: applyActionToDailyMissions(prev.dailyMissions, "open_packs", 1),
     }));
 
     return { ok: true, cars };
@@ -429,7 +451,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...prev,
         unopenedPacks: nextUnopened,
         parking: [...newItems, ...prev.parking],
-        dailyMissions: applyActionToDailyMissions(prev.dailyMissions, 'open_packs', 1),
+        dailyMissions: applyActionToDailyMissions(prev.dailyMissions, "open_packs", 1),
       };
     });
     return cars;
@@ -456,7 +478,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...prev,
         unopenedPacks: nextUnopened,
         parking: [...newItems, ...prev.parking],
-        dailyMissions: applyActionToDailyMissions(prev.dailyMissions, 'open_packs', 1),
+        dailyMissions: applyActionToDailyMissions(prev.dailyMissions, "open_packs", 1),
       };
     });
     return { packId, cars };
@@ -468,14 +490,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const nextXp = (prev.xp ?? 0) + computeMatchXp(result);
       const lvlInfo = getLevelProgress(nextXp);
       const completedCampaignIds =
-        result.mode === 'campaign' &&
+        result.mode === "campaign" &&
         result.playerWon &&
         !prev.completedCampaignIds.includes(sourceId)
           ? [...prev.completedCampaignIds, sourceId]
           : prev.completedCampaignIds;
 
       const completedChallengeIds =
-        result.mode === 'challenge' &&
+        result.mode === "challenge" &&
         result.playerWon &&
         !prev.completedChallengeIds.includes(sourceId)
           ? [...prev.completedChallengeIds, sourceId]
@@ -484,7 +506,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const nextUnopened =
         result.playerWon && result.bonusPackId
           ? [...(prev.unopenedPacks ?? []), result.bonusPackId]
-          : prev.unopenedPacks ?? [];
+          : (prev.unopenedPacks ?? []);
 
       return {
         ...prev,
@@ -497,12 +519,16 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         completedChallengeIds,
         unopenedPacks: nextUnopened,
         randomRaceWins:
-          result.mode === 'random_race' && result.playerWon
+          result.mode === "random_race" && result.playerWon
             ? prev.randomRaceWins + 1
             : prev.randomRaceWins,
-        activeRandomScenario:
-          result.mode === 'random_race' ? null : prev.activeRandomScenario,
-        dailyMissions: applyMatchToDailyMissions(prev.dailyMissions, result, CAR_BY_ID, TRACK_BY_ID),
+        activeRandomScenario: result.mode === "random_race" ? null : prev.activeRandomScenario,
+        dailyMissions: applyMatchToDailyMissions(
+          prev.dailyMissions,
+          result,
+          CAR_BY_ID,
+          TRACK_BY_ID,
+        ),
       };
     });
   };
@@ -538,29 +564,67 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const persistGlobalCatalogState = async (
     nextCustom: CarSpec[],
-    nextOverrides: Record<string, CarSpec>
+    nextOverrides: Record<string, CarSpec>,
+    changed: "customCars" | "carOverrides" | "both" = "both",
   ): Promise<{ ok: boolean; error?: string }> => {
     try {
-      await saveGlobalCatalog({ customCars: nextCustom, carOverrides: nextOverrides });
-      syncCustomCars(nextCustom, nextOverrides, globalCatalog.deletedCarIds ?? []);
-      setGlobalCatalog((prev) => ({ ...prev, customCars: nextCustom, carOverrides: nextOverrides }));
+      const { customCars: compactedCustom, carOverrides: compactedOverrides } =
+        await compactCatalogPayload(nextCustom, nextOverrides, changed);
+      await saveGlobalCatalog({
+        customCars: compactedCustom,
+        carOverrides: compactedOverrides,
+        changed,
+      });
+      catalogLoadedRef.current = true;
+      syncCustomCars(compactedCustom, compactedOverrides, globalCatalog.deletedCarIds ?? []);
+      setGlobalCatalog((prev) => ({
+        ...prev,
+        customCars: compactedCustom,
+        carOverrides: compactedOverrides,
+      }));
       setProfile((prev) => ({
         ...prev,
-        customCars: nextCustom,
-        carOverrides: nextOverrides,
+        customCars: compactedCustom,
+        carOverrides: compactedOverrides,
       }));
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : 'Uloženie katalógu zlyhalo.' };
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Uloženie katalógu zlyhalo.",
+      };
     }
+  };
+
+  const ensureFreshCatalog = async () => {
+    if (catalogLoadedRef.current) return globalCatalog;
+    const cat = await fetchGlobalCatalog();
+    catalogLoadedRef.current = true;
+    syncCustomCars(cat.customCars ?? [], cat.carOverrides ?? {}, cat.deletedCarIds ?? []);
+    const normalized = {
+      customCars: cat.customCars ?? [],
+      carOverrides: cat.carOverrides ?? {},
+      deletedCarIds: cat.deletedCarIds ?? [],
+    };
+    setGlobalCatalog(normalized);
+    return normalized;
   };
 
   const addCustomCar = async (
     car: CarSpec,
-    alsoAddToGarage: boolean
+    alsoAddToGarage: boolean,
   ): Promise<{ ok: boolean; error?: string }> => {
-    const nextCustom = [car, ...globalCatalog.customCars.filter((c) => c.id !== car.id)];
-    const res = await persistGlobalCatalogState(nextCustom, globalCatalog.carOverrides);
+    let base = globalCatalog;
+    try {
+      base = await ensureFreshCatalog();
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Nepodarilo sa načítať katalóg.",
+      };
+    }
+    const nextCustom = [car, ...base.customCars.filter((c) => c.id !== car.id)];
+    const res = await persistGlobalCatalogState(nextCustom, base.carOverrides, "customCars");
     if (!res.ok) return res;
     if (alsoAddToGarage) {
       setProfile((prev) => ({
@@ -583,12 +647,22 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const importCustomCars = async (
     cars: CarSpec[],
-    alsoAddToGarage: boolean
+    alsoAddToGarage: boolean,
   ): Promise<{ ok: boolean; count: number; error?: string }> => {
     if (cars.length === 0) return { ok: true, count: 0 };
+    let base = globalCatalog;
+    try {
+      base = await ensureFreshCatalog();
+    } catch (err) {
+      return {
+        ok: false,
+        count: 0,
+        error: err instanceof Error ? err.message : "Nepodarilo sa načítať katalóg.",
+      };
+    }
     const incomingIds = new Set(cars.map((c) => c.id));
-    const nextCustom = [...cars, ...globalCatalog.customCars.filter((c) => !incomingIds.has(c.id))];
-    const res = await persistGlobalCatalogState(nextCustom, globalCatalog.carOverrides);
+    const nextCustom = [...cars, ...base.customCars.filter((c) => !incomingIds.has(c.id))];
+    const res = await persistGlobalCatalogState(nextCustom, base.carOverrides, "customCars");
     if (!res.ok) return { ok: false, count: 0, error: res.error };
 
     if (alsoAddToGarage) {
@@ -611,24 +685,45 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const updateCarSpec = async (car: CarSpec): Promise<{ ok: boolean; error?: string }> => {
-    const isCustom = globalCatalog.customCars.some((c) => c.id === car.id);
+    let base = globalCatalog;
+    try {
+      base = await ensureFreshCatalog();
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Nepodarilo sa načítať katalóg.",
+      };
+    }
+    const isCustom = base.customCars.some((c) => c.id === car.id);
     if (isCustom) {
-      const nextCustom = globalCatalog.customCars.map((c) => (c.id === car.id ? car : c));
-      const nextOverrides = { ...globalCatalog.carOverrides };
-      delete nextOverrides[car.id];
-      return persistGlobalCatalogState(nextCustom, nextOverrides);
+      const nextCustom = base.customCars.map((c) => (c.id === car.id ? car : c));
+      if (car.id in base.carOverrides) {
+        const nextOverrides = { ...base.carOverrides };
+        delete nextOverrides[car.id];
+        return persistGlobalCatalogState(nextCustom, nextOverrides, "both");
+      }
+      return persistGlobalCatalogState(nextCustom, base.carOverrides, "customCars");
     }
     const nextOverrides = {
-      ...globalCatalog.carOverrides,
+      ...base.carOverrides,
       [car.id]: car,
     };
-    return persistGlobalCatalogState(globalCatalog.customCars, nextOverrides);
+    return persistGlobalCatalogState(base.customCars, nextOverrides, "carOverrides");
   };
 
   const resetCarOverride = async (carId: string): Promise<{ ok: boolean; error?: string }> => {
-    const nextOverrides = { ...globalCatalog.carOverrides };
+    let base = globalCatalog;
+    try {
+      base = await ensureFreshCatalog();
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Nepodarilo sa načítať katalóg.",
+      };
+    }
+    const nextOverrides = { ...base.carOverrides };
     delete nextOverrides[carId];
-    return persistGlobalCatalogState(globalCatalog.customCars, nextOverrides);
+    return persistGlobalCatalogState(base.customCars, nextOverrides, "carOverrides");
   };
 
   const deleteCustomCar = async (carId: string): Promise<{ ok: boolean; error?: string }> => {
@@ -637,17 +732,24 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const cat = await fetchGlobalCatalog();
       syncCustomCars(cat.customCars, cat.carOverrides, cat.deletedCarIds ?? []);
       setGlobalCatalog(cat);
-      setProfile((prev) => ({ ...prev, customCars: cat.customCars, carOverrides: cat.carOverrides,
+      setProfile((prev) => ({
+        ...prev,
+        customCars: cat.customCars,
+        carOverrides: cat.carOverrides,
         garage: prev.garage.filter((car) => car.carId !== carId),
-        parking: prev.parking.filter((car) => car.carId !== carId), activeRandomScenario: null }));
+        parking: prev.parking.filter((car) => car.carId !== carId),
+        activeRandomScenario: null,
+      }));
       return { ok: true };
     } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : 'Odstránenie zlyhalo.' };
+      return { ok: false, error: error instanceof Error ? error.message : "Odstránenie zlyhalo." };
     }
   };
 
-  const acceptParkingCar = (instanceId: string) => setProfile((prev) => acceptParkedCar(prev, instanceId));
-  const sellParkingCar = (instanceId: string) => setProfile((prev) => sellParkedCar(prev, instanceId));
+  const acceptParkingCar = (instanceId: string) =>
+    setProfile((prev) => acceptParkedCar(prev, instanceId));
+  const sellParkingCar = (instanceId: string) =>
+    setProfile((prev) => sellParkedCar(prev, instanceId));
 
   const claimDailyMission = (missionId: string): DailyMissionClaimGrant | null => {
     const synced = syncDailyMissions(profile.dailyMissions);
@@ -672,11 +774,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setProfile((prev) => {
       const currentSynced = syncDailyMissions(prev.dailyMissions);
       const nextMissions = currentSynced.missions.map((m) =>
-        m.id === missionId ? { ...m, claimed: true } : m
+        m.id === missionId ? { ...m, claimed: true } : m,
       );
       let nextDaily = { ...currentSynced, missions: nextMissions };
       if (cars.length > 0) {
-        nextDaily = applyActionToDailyMissions(nextDaily, 'open_packs', 1);
+        nextDaily = applyActionToDailyMissions(nextDaily, "open_packs", 1);
       }
       return {
         ...prev,
@@ -696,7 +798,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const claimAdventDay = (day: number): AdventGrant | null => {
     const now = new Date();
     const year = now.getFullYear();
-    if (getAdventDayStatus(day, now, getClaimedAdventDays(profile, year)) !== 'available') return null;
+    if (getAdventDayStatus(day, now, getClaimedAdventDays(profile, year)) !== "available")
+      return null;
     const rewards = adventDays[String(day)] ?? [];
     if (rewards.length === 0) return null;
     const grant = rollAdventRewards(rewards, CAR_CATALOG);
@@ -704,14 +807,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return grant;
   };
 
-  const saveAdventDays = async (days: AdventDays | null): Promise<{ ok: boolean; error?: string }> => {
+  const saveAdventDays = async (
+    days: AdventDays | null,
+  ): Promise<{ ok: boolean; error?: string }> => {
     try {
       const clean = days ? normalizeAdventDays(days) : null;
       await saveAdventCalendar(clean);
       setAdventDays(clean ?? DEFAULT_ADVENT_DAYS);
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : 'Uloženie kalendára zlyhalo.' };
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Uloženie kalendára zlyhalo.",
+      };
     }
   };
 
@@ -743,8 +851,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             fresh,
             globalCatalog.customCars,
             globalCatalog.carOverrides,
-            authUser.username
-          )
+            authUser.username,
+          ),
         );
         return;
       } catch {
@@ -754,11 +862,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     skipNextAutoSaveRef.current = true;
     setProfile(
       normalizeLoadedProfile(
-        createInitialProfile(authUser?.username ?? 'Jazdec'),
+        createInitialProfile(authUser?.username ?? "Jazdec"),
         globalCatalog.customCars,
         globalCatalog.carOverrides,
-        authUser?.username ?? 'Jazdec'
-      )
+        authUser?.username ?? "Jazdec",
+      ),
     );
   };
 
@@ -809,4 +917,3 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     </GameContext.Provider>
   );
 };
-
