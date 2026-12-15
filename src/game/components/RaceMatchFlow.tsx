@@ -1,12 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ArrowLeft,
-  CheckCircle2,
-  Play,
-  Sparkles,
-  AlertTriangle,
-  Shuffle,
-} from "lucide-react";
+import { ArrowLeft, CheckCircle2, Play, Sparkles, AlertTriangle, Shuffle } from "lucide-react";
 import {
   CAR_BY_ID,
   computeEffectiveCarStats,
@@ -17,8 +10,8 @@ import {
 import { PACK_BY_ID } from "../data/campaign";
 import { SURFACE_LABELS_SK, SURFACE_THEME, TRACK_BY_ID } from "../data/tracks";
 import { simulateMatch } from "../engine/simulation";
-import { rqPerCar } from '../engine/raceBudget';
-import { selectQuickTeam } from '../engine/quickSelect';
+import { rqPerCar } from "../engine/raceBudget";
+import { selectQuickTeam } from "../engine/quickSelect";
 import { CarFilterBar } from "./CarFilterBar";
 import {
   CarFilterState,
@@ -247,7 +240,9 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
               <strong className={withinRqLimit ? "text-emerald-400" : "text-rose-400"}>
                 {usedRq} / {effectiveRqLimit}
               </strong>
-              <span className="ml-2 text-muted-foreground">· {rqPerCar(effectiveRqLimit)} RQ / auto</span>
+              <span className="ml-2 text-muted-foreground">
+                · {rqPerCar(effectiveRqLimit)} RQ / auto
+              </span>
               {profile.rqLevel < scenario.rqLimit && (
                 <span className="ml-1.5 text-[10px] text-amber-400">
                   (tvoj strop Lvl {profile.level})
@@ -348,7 +343,7 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
                   </div>
                   <div className="text-[10px] font-mono text-slate-400 mt-0.5 tabular-nums">
                     {formatSpeed(aiStats.topSpeedMph, profile.settings)} ·{" "}
-                    {formatAccel0to100(aiStats.accel0to60, 1)} · H:{aiStats.handling}
+                    {formatAccel0to100(aiStats.accel0to60)} · H:{aiStats.handling}
                   </div>
                   <div className="text-[10px] font-mono text-slate-300 mt-0.5 truncate">
                     {aiCar.tyreType} · {aiCar.driveType === "4WD" ? "4x4" : aiCar.driveType} ·{" "}
@@ -405,7 +400,7 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
                       </div>
                       <div className="text-[10px] font-mono text-slate-300 mt-0.5 tabular-nums">
                         {formatSpeed(playerStats.topSpeedMph, profile.settings)} ·{" "}
-                        {formatAccel0to100(playerStats.accel0to60, 1)} · H:{playerStats.handling}
+                        {formatAccel0to100(playerStats.accel0to60)} · H:{playerStats.handling}
                       </div>
                       <div className="text-[10px] font-mono text-sky-300 mt-0.5 truncate">
                         {playerSpec.tyreType} ·{" "}

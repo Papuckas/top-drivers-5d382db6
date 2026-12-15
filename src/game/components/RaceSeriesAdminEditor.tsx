@@ -15,7 +15,13 @@ import {
   Wand2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { BODY_TYPE_LABELS_SK, CAR_BY_ID, CAR_CATALOG, RARITY_ORDER } from "../data/cars";
+import {
+  BODY_TYPE_LABELS_SK,
+  CAR_BY_ID,
+  CAR_CATALOG,
+  formatAccel0to100,
+  RARITY_ORDER,
+} from "../data/cars";
 import { PACK_BY_ID } from "../data/campaign";
 import { SURFACE_LABELS_SK, TRACK_BY_ID, TRACK_CATALOG } from "../data/tracks";
 import { deleteRaceSeries, raceSeriesKey, saveRaceSeries, useRaceSeries } from "../data/raceSeries";
@@ -64,7 +70,7 @@ const KEYWORD_EXAMPLES = [
 
 function carOptionLabel(car: (typeof CAR_CATALOG)[number]): string {
   const bossTag = car.rq > MAX_AUTO_AI_CAR_RQ ? " [100+ RQ]" : "";
-  return `${car.rq} RQ${bossTag} · ${car.make} ${car.model} (${car.year}) · ${car.country} · ${car.topSpeedMph} mph · ${car.accel0to60.toFixed(1)} s · H ${car.handling} · ${car.tyreType} · ${car.driveType === "4WD" ? "4x4" : car.driveType} · ${car.groundClearance}`;
+  return `${car.rq} RQ${bossTag} · ${car.make} ${car.model} (${car.year}) · ${car.country} · ${car.topSpeedMph} mph · ${formatAccel0to100(car.accel0to60)} · H ${car.handling} · ${car.tyreType} · ${car.driveType === "4WD" ? "4x4" : car.driveType} · ${car.groundClearance}`;
 }
 
 interface MultiChipGroupProps<T extends string> {

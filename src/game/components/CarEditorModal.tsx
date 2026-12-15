@@ -14,6 +14,7 @@ export function CarEditorModal({ car, onClose }: { car: CarSpec; onClose: () => 
     const d = resolveCarVisualDna(car);
     return d.isHero ? { ...car, visualPreset: d.detectedAutoPreset } : car;
   });
+  const [accelInput, setAccelInput] = useState(() => (car.accel0to60 * 1.038).toFixed(2));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const resolvedDna = useMemo(() => resolveCarVisualDna(draft), [draft]);
@@ -36,8 +37,8 @@ export function CarEditorModal({ car, onClose }: { car: CarSpec; onClose: () => 
     {
       key: "accel0to60",
       label: "Zrýchlenie 0–100 (s)",
-      value: draft.accel0to60 * 1.035,
-      factor: 1.035,
+      value: draft.accel0to60 * 1.038,
+      factor: 1.038,
     },
     { key: "handling", label: "Ovládateľnosť", value: draft.handling },
     { key: "mra", label: "MRA", value: draft.mra },
@@ -95,9 +96,20 @@ export function CarEditorModal({ car, onClose }: { car: CarSpec; onClose: () => 
         className="flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-card text-foreground"
         onSubmit={async (event) => {
           event.preventDefault();
+          const parsedAccel = Number(accelInput.trim().replace(",", "."));
+          if (!Number.isFinite(parsedAccel) || parsedAccel < 1.5 || parsedAccel > 35) {
+            setError(
+              "Zadaj platné zrýchlenie 0–100 km/h v rozsahu 1.50 až 35.00 s (napr. 3.85 alebo 5,52).",
+            );
+            return;
+          }
+          const nextDraft: CarSpec = {
+            ...draft,
+            accel0to60: Number((parsedAccel / 1.038).toFixed(3)),
+          };
           setBusy(true);
           setError("");
-          const result = await updateCarSpec(draft);
+          const result = await updateCarSpec(nextDraft);
           setBusy(false);
           if (result.ok) onClose();
           else setError(result.error ?? "Uloženie zlyhalo.");
@@ -131,20 +143,45 @@ export function CarEditorModal({ car, onClose }: { car: CarSpec; onClose: () => 
                 />
               </label>
             ))}
-            {numbers.map(({ key, label, value, factor = 1 }) => (
-              <label key={key} className="text-xs">
-                {label}
-                <input
-                  required
-                  min="0.01"
-                  type="number"
-                  step="any"
-                  className={inputClass}
-                  value={Number(value.toFixed(3))}
-                  onChange={(e) => patch(key, Number(e.target.value) / factor)}
-                />
-              </label>
-            ))}
+            {numbers.map(({ key, label, value, factor = 1 }) => {
+              if (key === "accel0to60") {
+                return (
+                  <label key={key} className="text-xs">
+                    {label}
+                    <input
+                      required
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="napr. 3.85 alebo 5,52"
+                      className={inputClass}
+                      value={accelInput}
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/[^0-9.,]/g, "");
+                        setAccelInput(raw);
+                        const num = Number(raw.replace(",", "."));
+                        if (Number.isFinite(num) && num >= 1.5 && num <= 35) {
+                          patch(key, Number((num / factor).toFixed(3)));
+                        }
+                      }}
+                    />
+                  </label>
+                );
+              }
+              return (
+                <label key={key} className="text-xs">
+                  {label}
+                  <input
+                    required
+                    min="0.01"
+                    type="number"
+                    step="any"
+                    className={inputClass}
+                    value={Number(value.toFixed(3))}
+                    onChange={(e) => patch(key, Number(e.target.value) / factor)}
+                  />
+                </label>
+              );
+            })}
             {choices.map(({ key, label, values }) => (
               <label key={key} className="text-xs">
                 {label}
