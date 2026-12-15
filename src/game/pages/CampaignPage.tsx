@@ -1,13 +1,13 @@
 import React, { useState } from "react";
 import { CheckCircle2, Play } from "lucide-react";
 import { RaceMatchFlow } from "../components/RaceMatchFlow";
-import { ThematicRaceCard } from '../components/ThematicRaceCard';
-import { useRaceSeries } from '../data/raceSeries';
-import { countRaceContent } from '../engine/raceCounts';
-import { ThematicSeriesList } from '../components/ThematicSeriesList';
-import { rqPerCar } from '../engine/raceBudget';
-import { matchesRaceRequirements, summarizeRaceRequirements } from '../engine/raceRequirements';
-import type { ThematicRace } from '../data/raceSeries';
+import { ThematicRaceCard } from "../components/ThematicRaceCard";
+import { useRaceSeries } from "../data/raceSeries";
+import { countRaceContent } from "../engine/raceCounts";
+import { ThematicSeriesList } from "../components/ThematicSeriesList";
+import { rqPerCar } from "../engine/raceBudget";
+import { matchesRaceRequirements, summarizeRaceRequirements } from "../engine/raceRequirements";
+import type { ThematicRace } from "../data/raceSeries";
 import { getCampaignStages, PACK_BY_ID, THEMATIC_CHALLENGES } from "../data/campaign";
 import { getCampaignAiTuning } from "../data/campaignExpansion";
 import { CAR_BY_ID, CAR_CATALOG } from "../data/cars";
@@ -23,7 +23,13 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
   const { profile } = useGame();
   const CAMPAIGN_STAGES = getCampaignStages();
   const { data: series = [], isPending: seriesPending, error: seriesError } = useRaceSeries();
-  const counts = countRaceContent(CAMPAIGN_STAGES, THEMATIC_CHALLENGES, series, profile.completedCampaignIds, profile.completedChallengeIds);
+  const counts = countRaceContent(
+    CAMPAIGN_STAGES,
+    THEMATIC_CHALLENGES,
+    series,
+    profile.completedCampaignIds,
+    profile.completedChallengeIds,
+  );
   const [tab, setTab] = useState<"campaign" | "challenges">(initialTab);
   const [region, setRegion] = useState<CampaignRegion>("USA");
   const [activeScenario, setActiveScenario] = useState<{
@@ -86,16 +92,36 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
   };
 
   const startThematicRace = (race: ThematicRace, title: string) => {
+    const ownerSeries = series.find((s) => s.races.some((r) => r.id === race.id));
+    if (ownerSeries) {
+      const idx = ownerSeries.races.findIndex((r) => r.id === race.id);
+      if (idx > 0 && !profile.completedChallengeIds.includes(ownerSeries.races[idx - 1]!.id)) {
+        return;
+      }
+    }
     const ruleSummary = summarizeRaceRequirements(race.requirements);
-    setActiveScenario({ scenario: {
-      id: `series_${race.id}_${Date.now()}`, mode: 'challenge', title: `${title} · ${race.title}`,
-      subtitle: 'Tematická séria', sourceId: race.id, rqLimit: race.rqLimit,
-      cashRewardBase: race.cashReward,
-      bonusPackId: profile.completedChallengeIds.includes(race.id) ? undefined : race.bonusPackId,
-      rounds: race.trackIds.map((trackId, index) => ({ roundNumber: index + 1, trackId,
-        aiCarId: race.aiCarIds[index], aiTuning: { engineLvl: 0, weightLvl: 0, chassisLvl: 0 } })),
-    }, filterCheck: race.requirements ? (car: CarSpec) => matchesRaceRequirements(car, race.requirements) : undefined,
-      filterLabel: ruleSummary || undefined });
+    setActiveScenario({
+      scenario: {
+        id: `series_${race.id}_${Date.now()}`,
+        mode: "challenge",
+        title: `${title} · ${race.title}`,
+        subtitle: "Tematická séria",
+        sourceId: race.id,
+        rqLimit: race.rqLimit,
+        cashRewardBase: race.cashReward,
+        bonusPackId: profile.completedChallengeIds.includes(race.id) ? undefined : race.bonusPackId,
+        rounds: race.trackIds.map((trackId, index) => ({
+          roundNumber: index + 1,
+          trackId,
+          aiCarId: race.aiCarIds[index],
+          aiTuning: { engineLvl: 0, weightLvl: 0, chassisLvl: 0 },
+        })),
+      },
+      filterCheck: race.requirements
+        ? (car: CarSpec) => matchesRaceRequirements(car, race.requirements)
+        : undefined,
+      filterLabel: ruleSummary || undefined,
+    });
   };
 
   if (activeScenario) {
@@ -176,7 +202,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
               const cleared = CAMPAIGN_STAGES.filter(
                 (s) => s.region === r && profile.completedCampaignIds.includes(s.id),
               ).length;
-              const total = CAMPAIGN_STAGES.filter(s => s.region === r).length;
+              const total = CAMPAIGN_STAGES.filter((s) => s.region === r).length;
               const active = region === r;
               return (
                 <button
@@ -242,7 +268,8 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
                       <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
                         <span className="text-slate-200 font-semibold">
                           Limit {Math.min(profile.rqLevel, stage.rqLimit)} RQ
-                          {' · '}{rqPerCar(Math.min(profile.rqLevel, stage.rqLimit))} RQ / auto
+                          {" · "}
+                          {rqPerCar(Math.min(profile.rqLevel, stage.rqLimit))} RQ / auto
                         </span>
                         {profile.rqLevel < stage.rqLimit && (
                           <span className="text-[11px] text-amber-400">
@@ -307,14 +334,30 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="col-span-full text-xs font-mono text-muted-foreground">{counts.themeTotal} tém · {counts.thematicCompleted} / {counts.thematicTotal} splnených závodov</div>
+          <div className="col-span-full text-xs font-mono text-muted-foreground">
+            {counts.themeTotal} tém · {counts.thematicCompleted} / {counts.thematicTotal} splnených
+            závodov
+          </div>
           {seriesPending && <p className="col-span-full">Načítavam tematické série…</p>}
-          {seriesError && <p className="col-span-full" role="alert">{seriesError.message}</p>}
-          {THEMATIC_CHALLENGES.map(chal => <ThematicRaceCard key={chal.id}
-            title={chal.title} subtitle={chal.subtitle} ruleSummary={chal.ruleSummary}
-            limit={Math.min(profile.rqLevel, chal.rqLimit)} cashReward={chal.cashReward}
-            bonusPackId={chal.bonusPackId} trackIds={chal.trackIds}
-            cleared={profile.completedChallengeIds.includes(chal.id)} onStart={() => startChallenge(chal)} />)}
+          {seriesError && (
+            <p className="col-span-full" role="alert">
+              {seriesError.message}
+            </p>
+          )}
+          {THEMATIC_CHALLENGES.map((chal) => (
+            <ThematicRaceCard
+              key={chal.id}
+              title={chal.title}
+              subtitle={chal.subtitle}
+              ruleSummary={chal.ruleSummary}
+              limit={Math.min(profile.rqLevel, chal.rqLimit)}
+              cashReward={chal.cashReward}
+              bonusPackId={chal.bonusPackId}
+              trackIds={chal.trackIds}
+              cleared={profile.completedChallengeIds.includes(chal.id)}
+              onStart={() => startChallenge(chal)}
+            />
+          ))}
           <ThematicSeriesList series={series} onStart={startThematicRace} />
         </div>
       )}

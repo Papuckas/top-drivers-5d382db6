@@ -83,6 +83,12 @@ function suggestRarityFromRq(rq: number): RarityTier {
   return "Legendary";
 }
 
+function parseDecimalInput(raw: string): number {
+  const normalized = raw.trim().replace(",", ".");
+  if (!normalized) return Number.NaN;
+  return Number(normalized);
+}
+
 export const AdminPage: React.FC = () => {
   const {
     profile,
@@ -111,7 +117,7 @@ export const AdminPage: React.FC = () => {
   const [rq, setRq] = useState(44);
   const [rarity, setRarity] = useState<RarityTier>("Super Rare");
   const [topSpeedKmh, setTopSpeedKmh] = useState(250);
-  const [accel0to100, setAccel0to100] = useState(5.9);
+  const [accel0to100Input, setAccel0to100Input] = useState("5.90");
   const [handling, setHandling] = useState(84);
   const [mra, setMra] = useState(76);
   const [weightKg, setWeightKg] = useState(1465);
@@ -155,7 +161,13 @@ export const AdminPage: React.FC = () => {
     rq: Math.max(10, Math.min(120, Number(rq) || 20)),
     rarity,
     topSpeedMph: Number((Math.max(70, Number(topSpeedKmh) || 190) / 1.60934).toFixed(1)),
-    accel0to60: Number((Math.max(1.5, Number(accel0to100) || 7.2) / 1.038).toFixed(2)),
+    accel0to60: Number(
+      (
+        (Number.isFinite(parseDecimalInput(accel0to100Input))
+          ? Math.max(1.5, Math.min(32, parseDecimalInput(accel0to100Input)))
+          : 7.2) / 1.038
+      ).toFixed(3),
+    ),
     handling: Math.max(30, Math.min(115, Number(handling) || 75)),
     mra: Math.max(20, Math.min(140, Number(mra) || 70)),
     weightLbs: Math.round(Math.max(450, Number(weightKg) || 1350) / 0.453592),
@@ -197,7 +209,7 @@ export const AdminPage: React.FC = () => {
     setRq(car.rq);
     setRarity(car.rarity);
     setTopSpeedKmh(Math.round(car.topSpeedMph * 1.60934));
-    setAccel0to100(Number((car.accel0to60 * 1.038).toFixed(2)));
+    setAccel0to100Input((car.accel0to60 * 1.038).toFixed(2));
     setHandling(car.handling);
     setMra(car.mra);
     setWeightKg(Math.round(car.weightLbs * 0.453592));
@@ -251,6 +263,14 @@ export const AdminPage: React.FC = () => {
       return;
     }
     if (!make.trim() || !model.trim()) return;
+    const parsedAccel = parseDecimalInput(accel0to100Input);
+    if (!Number.isFinite(parsedAccel) || parsedAccel < 1.5 || parsedAccel > 32) {
+      setStatusMsg({
+        type: "err",
+        text: "Zadaj platné zrýchlenie 0–100 km/h v rozsahu 1.50 až 32.00 s (napr. 3.85 alebo 5,52).",
+      });
+      return;
+    }
     if (editingCarId) {
       const updatedCar: CarSpec = {
         ...previewCar,
@@ -333,7 +353,7 @@ export const AdminPage: React.FC = () => {
           const cols = line.split(",").map((c) => c.trim());
           const rqNum = Number(cols[3]) || 25;
           const kmh = Number(cols[4]) || 210;
-          const sec100 = Number(cols[5]) || 6.8;
+          const sec100 = parseDecimalInput(cols[5] ?? "") || 6.8;
           const kg = Number(cols[8]) || 1360;
           return {
             make: cols[0] || "Custom",
@@ -342,7 +362,7 @@ export const AdminPage: React.FC = () => {
             rq: rqNum,
             rarity: suggestRarityFromRq(rqNum),
             topSpeedMph: Number((kmh / 1.60934).toFixed(1)),
-            accel0to60: Number((sec100 / 1.038).toFixed(2)),
+            accel0to60: Number((sec100 / 1.038).toFixed(3)),
             handling: Number(cols[6]) || 78,
             mra: Number(cols[7]) || 70,
             weightLbs: Math.round(kg / 0.453592),
@@ -380,7 +400,7 @@ export const AdminPage: React.FC = () => {
               (rawAny.topSpeedKmh ? Number((rawAny.topSpeedKmh / 1.60934).toFixed(1)) : 130),
             accel0to60:
               p.accel0to60 ??
-              (rawAny.accel0to100 ? Number((rawAny.accel0to100 / 1.038).toFixed(2)) : 6.5),
+              (rawAny.accel0to100 ? Number((rawAny.accel0to100 / 1.038).toFixed(3)) : 6.5),
             handling: Number(p.handling) || 78,
             mra: Number(p.mra) || 70,
             weightLbs:
@@ -689,12 +709,12 @@ export const AdminPage: React.FC = () => {
               <div>
                 <label className="block text-xs text-slate-400 mb-1">0–100 km/h (s)</label>
                 <input
-                  type="number"
-                  step="0.1"
-                  min={1.5}
-                  max={32}
-                  value={accel0to100}
-                  onChange={(e) => setAccel0to100(Number(e.target.value))}
+                  type="text"
+                  inputMode="decimal"
+                  aria-label="Zrýchlenie 0–100 km/h (s)"
+                  placeholder="napr. 3.85 alebo 5,52"
+                  value={accel0to100Input}
+                  onChange={(e) => setAccel0to100Input(e.target.value.replace(/[^0-9.,]/g, ""))}
                   className="w-full px-3 py-2 rounded-lg border border-slate-700 bg-[#0E1219] text-sm text-white font-mono"
                 />
               </div>
@@ -1026,7 +1046,7 @@ export const AdminPage: React.FC = () => {
                           {formatSpeed(car.topSpeedMph)}
                         </td>
                         <td className="py-2.5 px-3 font-mono text-slate-300">
-                          {formatAccel0to100(car.accel0to60, 1)}
+                          {formatAccel0to100(car.accel0to60)}
                         </td>
                         <td className="py-2.5 px-3 font-mono text-slate-300">{car.handling}</td>
                         <td className="py-2.5 px-3 font-mono text-slate-300">{car.mra}</td>
