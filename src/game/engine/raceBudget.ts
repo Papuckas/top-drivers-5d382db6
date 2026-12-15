@@ -12,49 +12,85 @@ export interface RandomizeAiOptions {
 
 export const rqPerCar = (limit: number): number => Math.floor(limit / 5);
 
+export function isLooseSurfaceTrack(track?: Track): boolean {
+  if (!track) return false;
+  return ["Gravel", "Mud", "Snow", "Ice"].includes(track.surface) || track.category === "Offroad";
+}
+
+function isSurfaceAppropriate(car: CarSpec, track?: Track): boolean {
+  if (!track) return true;
+  if (isLooseSurfaceTrack(track)) {
+    const goodTyre = car.tyreType === "Off-Road" || car.tyreType === "All-Surface";
+    if (!goodTyre) return false;
+    if (track.isSteepClimb && car.groundClearance === "Low") return false;
+    if (
+      track.isSteepClimb &&
+      car.groundClearance === "Medium" &&
+      car.driveType !== "4WD" &&
+      car.tyreType !== "Off-Road"
+    ) {
+      return false;
+    }
+    return true;
+  }
+  if (track.surface === "Wet Asphalt") {
+    if (car.tyreType === "Slick") return false;
+    if (track.hasSpeedBumps && car.groundClearance === "Low") return false;
+    return true;
+  }
+  if (track.hasSpeedBumps && car.groundClearance === "Low") return false;
+  return car.tyreType !== "Off-Road";
+}
+
 function scoreCarTrackFit(car: CarSpec, track?: Track): number {
   if (!track) return 0;
   let score = 0;
-  const loose = ["Gravel", "Mud", "Snow", "Ice"].includes(track.surface);
   const veryLoose = ["Snow", "Ice", "Mud"].includes(track.surface);
+  const loose = isLooseSurfaceTrack(track);
 
   if (veryLoose) {
-    if (car.tyreType === "Off-Road") score += 35;
-    else if (car.tyreType === "All-Surface") score += 26;
-    else if (car.tyreType === "Standard") score += 4;
-    else if (car.tyreType === "Performance") score -= 18;
-    else if (car.tyreType === "Slick") score -= 85;
+    if (car.tyreType === "Off-Road") score += 120;
+    else if (car.tyreType === "All-Surface") score += 92;
+    else if (car.tyreType === "Standard") score -= 45;
+    else if (car.tyreType === "Performance") score -= 180;
+    else if (car.tyreType === "Slick") score -= 260;
+    if (car.driveType === "4WD") score += 24;
+  } else if (loose) {
+    if (car.tyreType === "Off-Road") score += 105;
+    else if (car.tyreType === "All-Surface") score += 95;
+    else if (car.tyreType === "Standard") score -= 25;
+    else if (car.tyreType === "Performance") score -= 160;
+    else if (car.tyreType === "Slick") score -= 240;
     if (car.driveType === "4WD") score += 18;
-  } else if (track.surface === "Gravel") {
-    if (car.tyreType === "Off-Road" || car.tyreType === "All-Surface") score += 24;
-    else if (car.tyreType === "Standard") score += 6;
-    else if (car.tyreType === "Slick") score -= 50;
-    if (car.driveType === "4WD") score += 12;
   } else if (track.surface === "Wet Asphalt") {
-    if (car.tyreType === "Standard") score += 18;
-    else if (car.tyreType === "All-Surface") score += 10;
-    else if (car.tyreType === "Slick") score -= 45;
-    if (car.driveType === "4WD") score += 12;
+    if (car.tyreType === "Standard") score += 65;
+    else if (car.tyreType === "All-Surface") score += 45;
+    else if (car.tyreType === "Performance") score += car.driveType === "4WD" ? 25 : 5;
+    else if (car.tyreType === "Off-Road") score -= 30;
+    else if (car.tyreType === "Slick") score -= 150;
+    if (car.driveType === "4WD") score += 15;
   } else {
-    if (car.tyreType === "Slick") score += 14;
-    else if (car.tyreType === "Performance") score += 12;
-    else if (car.tyreType === "Off-Road") score -= 16;
+    if (car.tyreType === "Slick") score += 48;
+    else if (car.tyreType === "Performance") score += 44;
+    else if (car.tyreType === "Standard") score += 12;
+    else if (car.tyreType === "All-Surface") score -= 18;
+    else if (car.tyreType === "Off-Road") score -= 65;
   }
 
   if (track.isSteepClimb && loose) {
-    if (car.groundClearance === "Low") score -= 55;
+    if (car.groundClearance === "Low") score -= 280;
     else if (
       car.groundClearance === "Medium" &&
       car.driveType !== "4WD" &&
       car.tyreType !== "Off-Road"
     ) {
-      score -= 60;
+      score -= 280;
     } else if (car.groundClearance === "High") {
-      score += 18;
+      score += 22;
     }
   }
   if ((track.hasSpeedBumps || track.isDeepTerrain) && car.groundClearance === "Low") {
-    score -= 28;
+    score -= 120;
   }
   if (track.category === "Drag") {
     score += car.topSpeedMph * 0.08 + car.mra * 0.14 - car.accel0to60 * 1.4;
@@ -82,8 +118,8 @@ function assignBestTrackOrder(cars: CarSpec[], tracks?: Track[]): CarSpec[] {
     for (let i = 0; i < 5; i++) {
       if (used[i]) continue;
       used[i] = true;
-      current[slot] = cars[i];
-      dfs(slot + 1, accScore + scoreCarTrackFit(cars[i], tracks[slot]));
+      current[slot] = cars[i]!;
+      dfs(slot + 1, accScore + scoreCarTrackFit(cars[i]!, tracks[slot]));
       used[i] = false;
     }
   };
@@ -97,15 +133,15 @@ function minMaxReserve(sortedBand: CarSpec[], count: number, excludeId: string):
   let maxSum = 0;
   let picked = 0;
   for (let i = 0; i < sortedBand.length && picked < count; i++) {
-    if (sortedBand[i].id === excludeId) continue;
-    minSum += sortedBand[i].rq;
+    if (sortedBand[i]!.id === excludeId) continue;
+    minSum += sortedBand[i]!.rq;
     picked++;
   }
   if (picked < count) return [Infinity, -Infinity];
   picked = 0;
   for (let i = sortedBand.length - 1; i >= 0 && picked < count; i--) {
-    if (sortedBand[i].id === excludeId) continue;
-    maxSum += sortedBand[i].rq;
+    if (sortedBand[i]!.id === excludeId) continue;
+    maxSum += sortedBand[i]!.rq;
     picked++;
   }
   return [minSum, maxSum];
@@ -122,9 +158,26 @@ function buildBalancedSquad(
   const idealAvg = idealSum / 5;
   const spreads = [10, 16, 24, 38, 65, 200];
 
+  const looseTrackCount = preferredTracks
+    ? preferredTracks.filter((t) => isLooseSurfaceTrack(t)).length
+    : 0;
+  const poolLooseCapable = poolAsc.filter(
+    (c) => c.tyreType === "Off-Road" || c.tyreType === "All-Surface",
+  ).length;
+  const requiredLooseInBand = Math.min(looseTrackCount, poolLooseCapable);
+
   for (const spread of spreads) {
     const bandAsc = poolAsc.filter((car) => Math.abs(car.rq - idealAvg) <= spread);
     if (bandAsc.length < 5) continue;
+
+    // If tracks include offroad/snow/gravel, ensure the candidate RQ window actually contains enough Off-Road/All-Surface cars
+    if (requiredLooseInBand > 0 && spread < 65) {
+      const bandLooseCapable = bandAsc.filter(
+        (c) => c.tyreType === "Off-Road" || c.tyreType === "All-Surface",
+      ).length;
+      if (bandLooseCapable < requiredLooseInBand) continue;
+    }
+
     const bandMin = bandAsc.slice(0, 5).reduce((s, c) => s + c.rq, 0);
     const bandMax = bandAsc.slice(-5).reduce((s, c) => s + c.rq, 0);
     if (bandMin > targetCeiling || bandMax < targetFloor) continue;
@@ -153,15 +206,18 @@ function buildBalancedSquad(
         break;
       }
 
-      const ranked = feasible
+      const appropriate = track ? feasible.filter((c) => isSurfaceAppropriate(c, track)) : [];
+      const pickSource = appropriate.length > 0 ? appropriate : feasible;
+
+      const ranked = pickSource
         .map((car) => {
           const rqDist = Math.abs(car.rq - desiredCarRq);
           const fit = scoreCarTrackFit(car, track);
-          return { car, score: fit * 0.45 - rqDist * 1.8 };
+          return { car, score: fit * 2.0 - rqDist * 1.5 };
         })
         .sort((a, b) => b.score - a.score);
 
-      const sliceSize = Math.max(1, Math.min(ranked.length, Math.ceil(ranked.length * 0.45), 14));
+      const sliceSize = Math.max(1, Math.min(ranked.length, Math.ceil(ranked.length * 0.4), 10));
       const topChoices = ranked.slice(0, sliceSize);
       const chosen =
         topChoices[Math.min(topChoices.length - 1, Math.floor(random() * topChoices.length))]!.car;
@@ -179,8 +235,8 @@ function buildBalancedSquad(
 }
 
 /**
- * Selects 5 distinct AI cars under `budget` using balanced RQs tightly around `[budget - 20, budget]`
- * and excluding >100 RQ cars unless `maxSingleRq` is explicitly raised.
+ * Selects 5 distinct AI cars under `budget` using balanced RQs tightly around `[budget - 20, budget]`,
+ * matching track surface/tyre requirements, and excluding >100 RQ cars unless `maxSingleRq` is raised.
  */
 export function randomizeAiTeam(
   catalog: CarSpec[],
@@ -220,20 +276,22 @@ export function randomizeAiTeam(
     preferredTracks,
   );
 
-  // Guaranteed valid fallback bounded strictly by <= targetCeiling
   if (!squad) {
     const picked: CarSpec[] = [];
     const remaining = [...poolAsc];
     let remBudget = targetCeiling;
     for (let slot = 0; slot < 5; slot++) {
       const remSlots = 5 - slot;
+      const track = preferredTracks?.[slot];
       const affordable = remaining.filter((car) => {
         const [minRes] = minMaxReserve(remaining, remSlots - 1, car.id);
         return car.rq + minRes <= remBudget;
       });
+      const appropriate = track ? affordable.filter((c) => isSurfaceAppropriate(c, track)) : [];
+      const src = appropriate.length > 0 ? appropriate : affordable;
       const avgRem = remBudget / remSlots;
-      affordable.sort((a, b) => Math.abs(a.rq - avgRem) - Math.abs(b.rq - avgRem));
-      const top = affordable.slice(0, Math.max(1, Math.min(8, affordable.length)));
+      src.sort((a, b) => Math.abs(a.rq - avgRem) - Math.abs(b.rq - avgRem));
+      const top = src.slice(0, Math.max(1, Math.min(8, src.length)));
       const car = top[Math.min(top.length - 1, Math.floor(random() * top.length))];
       if (!car) throw new Error("RQ rozpočet nestačí na päť áut.");
       picked.push(car);
@@ -244,7 +302,8 @@ export function randomizeAiTeam(
     squad = picked;
   }
 
-  // Local 1-for-1 polish pass to lock total inside [targetFloor, targetCeiling] and minimize RQ spread
+  squad = assignBestTrackOrder(squad, preferredTracks);
+
   const squadPenalty = (items: CarSpec[]): number => {
     const sum = items.reduce((s, c) => s + c.rq, 0);
     if (sum > targetCeiling) return 1e9;
@@ -252,21 +311,25 @@ export function randomizeAiTeam(
     const spread = Math.max(...rqs) - Math.min(...rqs);
     const underFloor = Math.max(0, targetFloor - sum);
     const distFromIdeal = Math.abs(sum - idealSum);
-    const fitBonus = preferredTracks
-      ? items.reduce((s, c, i) => s + scoreCarTrackFit(c, preferredTracks[i]), 0) * 0.08
+    const fitScore = preferredTracks
+      ? items.reduce((s, c, i) => s + scoreCarTrackFit(c, preferredTracks[i]), 0)
       : 0;
-    return underFloor * 400 + spread * spread * 1.4 + distFromIdeal * 4 - fitBonus;
+    return underFloor * 400 + spread * spread * 1.1 + distFromIdeal * 4 - fitScore * 1.8;
   };
+
+  const avgTarget = idealSum / 5;
+  const polishPool = poolAsc.filter((c) => Math.abs(c.rq - avgTarget) <= 32);
+  const candidatesForPolish = polishPool.length >= 15 ? polishPool : poolAsc;
 
   let currentScore = squadPenalty(squad);
   const usedIds = new Set(squad.map((c) => c.id));
-  for (let pass = 0; pass < 40; pass++) {
+  for (let pass = 0; pass < 12; pass++) {
     let improved = false;
     for (let slot = 0; slot < 5; slot++) {
       const prev = squad[slot]!;
       let bestCandidate: CarSpec | null = null;
       let bestScore = currentScore;
-      for (const candidate of poolAsc) {
+      for (const candidate of candidatesForPolish) {
         if (usedIds.has(candidate.id)) continue;
         squad[slot] = candidate;
         const sc = squadPenalty(squad);

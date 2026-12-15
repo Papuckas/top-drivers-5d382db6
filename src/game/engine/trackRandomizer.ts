@@ -372,7 +372,12 @@ function scoreTrackForRequirements(
   let score = 1;
   const lists = getRequirementLists(req);
 
+  const requiresOffRoadOnly =
+    lists.tyreTypes.length > 0 && lists.tyreTypes.every((t) => t === "Off-Road");
+  const includesOffRoad = lists.tyreTypes.includes("Off-Road");
+
   if (lists.tyreTypes.length > 0) {
+    if (includesOffRoad && track.surface === "Dry Asphalt") return 0;
     const lowOnly = lists.groundClearances.length === 1 && lists.groundClearances[0] === "Low";
     const tyreScores = lists.tyreTypes.map((tyre) => scoreTyreOnTrack(track, tyre, lowOnly));
     const bestTyre = Math.max(...tyreScores);
@@ -383,9 +388,8 @@ function scoreTrackForRequirements(
 
   if (lists.groundClearances.length > 0) {
     const hasNon4Wd = lists.driveTypes.length === 0 || lists.driveTypes.some((d) => d !== "4WD");
-    const allowsOffRoad = lists.tyreTypes.length === 0 || lists.tyreTypes.includes("Off-Road");
     const clearanceScores = lists.groundClearances.map((c) =>
-      scoreClearanceOnTrack(track, c, hasNon4Wd, allowsOffRoad),
+      scoreClearanceOnTrack(track, c, hasNon4Wd, requiresOffRoadOnly),
     );
     const bestClearance = Math.max(...clearanceScores);
     if (bestClearance <= 0) return 0;
@@ -394,13 +398,15 @@ function scoreTrackForRequirements(
 
   if (lists.driveTypes.length > 0) {
     const onlyFwdOrRwd = lists.driveTypes.every((d) => d === "FWD" || d === "RWD");
-    const allowsOffRoad = lists.tyreTypes.length === 0 || lists.tyreTypes.includes("Off-Road");
-    if (onlyFwdOrRwd && !allowsOffRoad && isOffroadClimbTrack(track)) return 0;
-    if (lists.driveTypes.includes("4WD") && !lists.tyreTypes.every((t) => t === "Slick")) {
+    if (onlyFwdOrRwd && !requiresOffRoadOnly && isOffroadClimbTrack(track)) return 0;
+    if (
+      lists.driveTypes.includes("4WD") &&
+      !(lists.tyreTypes.length > 0 && lists.tyreTypes.every((t) => t === "Slick"))
+    ) {
       if (track.surface === "Wet Asphalt" || LOOSE_SURFACES.includes(track.surface)) score += 3;
       if (track.isSteepClimb || track.category === "Offroad") score += 2;
     }
-    if (onlyFwdOrRwd && track.surface === "Ice" && !allowsOffRoad) {
+    if (onlyFwdOrRwd && track.surface === "Ice" && !requiresOffRoadOnly) {
       score = Math.max(1, score - 2);
     }
   }
