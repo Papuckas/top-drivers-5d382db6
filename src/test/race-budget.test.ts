@@ -101,4 +101,24 @@ describe("race budgets", () => {
       }
     }
   });
+  it("assigns Off-Road/All-Surface AI cars onto offroad tracks instead of Performance/Slick cars", () => {
+    const mixedTracks = [
+      TRACK_BY_ID["motocross_track_mud"]!,
+      TRACK_BY_ID["twisty_road_snow"]!,
+      TRACK_BY_ID["fast_circuit_dry_asphalt"]!,
+      TRACK_BY_ID["city_streets_wet_asphalt"]!,
+      TRACK_BY_ID["1_4_mile_drag_dry_asphalt"]!,
+    ];
+    for (const budget of [220, 280, 325, 400]) {
+      for (let i = 0; i < 6; i++) {
+        const ids = randomizeAiTeam(CAR_CATALOG, budget, { preferredTracks: mixedTracks });
+        const sum = ids.reduce((s, id) => s + (CAR_BY_ID[id]?.rq ?? 0), 0);
+        expect(sum).toBeGreaterThanOrEqual(budget - 20);
+        expect(sum).toBeLessThanOrEqual(budget);
+        // Slots 0 and 1 are loose/offroad tracks -> must NOT get Performance or Slick tyres
+        expect(["Off-Road", "All-Surface"]).toContain(CAR_BY_ID[ids[0]!]?.tyreType);
+        expect(["Off-Road", "All-Surface"]).toContain(CAR_BY_ID[ids[1]!]?.tyreType);
+      }
+    }
+  });
 });
