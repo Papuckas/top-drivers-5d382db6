@@ -34,6 +34,7 @@ import {
   RARITY_ORDER,
 } from "../data/cars";
 import { CAR_VISUAL_PRESET_OPTIONS, resolveCarVisualDna } from "../engine/race3d/carVisualDna";
+import { compressCarImageFile } from "../lib/imageCompression";
 import { useGame } from "../state/gameStore";
 import {
   BodyType,
@@ -109,6 +110,7 @@ export const AdminPage: React.FC = () => {
   const [editingCarId, setEditingCarId] = useState<string | null>(null);
   const [adminPass, setAdminPass] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
+  const [savingCar, setSavingCar] = useState(false);
 
   // Form state for new / edited car (metric inputs)
   const [make, setMake] = useState("Škoda");
@@ -189,16 +191,23 @@ export const AdminPage: React.FC = () => {
   };
   const previewDna = resolveCarVisualDna(previewCar);
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setImageUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressCarImageFile(file);
+      setImageUrl(compressed);
+      setStatusMsg({
+        type: "ok",
+        text: "Fotka bola automaticky zmenšená pre rýchle uloženie do databázy.",
+      });
+    } catch (err) {
+      setStatusMsg({
+        type: "err",
+        text: err instanceof Error ? err.message : "Fotku sa nepodarilo spracovať.",
+      });
+    }
   };
 
   const startEditCar = (car: CarSpec) => {
@@ -271,40 +280,45 @@ export const AdminPage: React.FC = () => {
       });
       return;
     }
-    if (editingCarId) {
-      const updatedCar: CarSpec = {
+    setSavingCar(true);
+    try {
+      if (editingCarId) {
+        const updatedCar: CarSpec = {
+          ...previewCar,
+          id: editingCarId,
+        };
+        const res = await updateCarSpec(updatedCar);
+        if (!res.ok) {
+          setStatusMsg({ type: "err", text: res.error ?? "Uloženie zlyhalo." });
+          return;
+        }
+        setStatusMsg({
+          type: "ok",
+          text: `Údaje vozidla ${updatedCar.make} ${updatedCar.model} boli globálne uložené.`,
+        });
+        setEditingCarId(null);
+        setTab("catalog");
+        return;
+      }
+
+      const uniqueCar: CarSpec = {
         ...previewCar,
-        id: editingCarId,
+        id: `${previewCar.id}_${Date.now().toString(36).slice(-4)}`,
       };
-      const res = await updateCarSpec(updatedCar);
+      const res = await addCustomCar(uniqueCar, alsoAddToGarage);
       if (!res.ok) {
-        setStatusMsg({ type: "err", text: res.error ?? "Uloženie zlyhalo." });
+        setStatusMsg({ type: "err", text: res.error ?? "Pridanie vozidla zlyhalo." });
         return;
       }
       setStatusMsg({
         type: "ok",
-        text: `Údaje vozidla ${updatedCar.make} ${updatedCar.model} boli globálne uložené.`,
+        text: `Vozidlo ${uniqueCar.make} ${uniqueCar.model} bolo pridané do globálneho katalógu${
+          alsoAddToGarage ? " aj do Mojej garáže" : ""
+        }.`,
       });
-      setEditingCarId(null);
-      setTab("catalog");
-      return;
+    } finally {
+      setSavingCar(false);
     }
-
-    const uniqueCar: CarSpec = {
-      ...previewCar,
-      id: `${previewCar.id}_${Date.now().toString(36).slice(-4)}`,
-    };
-    const res = await addCustomCar(uniqueCar, alsoAddToGarage);
-    if (!res.ok) {
-      setStatusMsg({ type: "err", text: res.error ?? "Pridanie vozidla zlyhalo." });
-      return;
-    }
-    setStatusMsg({
-      type: "ok",
-      text: `Vozidlo ${uniqueCar.make} ${uniqueCar.model} bolo pridané do globálneho katalógu${
-        alsoAddToGarage ? " aj do Mojej garáže" : ""
-      }.`,
-    });
   };
 
   const filteredCatalog = useMemo(() => {
@@ -966,10 +980,15 @@ export const AdminPage: React.FC = () => {
 
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-semibold transition-colors cursor-pointer"
+                disabled={savingCar}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 text-sm font-semibold transition-colors cursor-pointer"
               >
                 {editingCarId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                {editingCarId ? "Uložiť zmeny vozidla" : "Uložiť vozidlo do hry"}
+                {savingCar
+                  ? "Ukladám…"
+                  : editingCarId
+                    ? "Uložiť zmeny vozidla"
+                    : "Uložiť vozidlo do hry"}
               </button>
             </div>
           </form>
