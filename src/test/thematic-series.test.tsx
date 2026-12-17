@@ -70,4 +70,23 @@ describe("ThematicSeriesList progression and collapse", () => {
     expect(refreshed[2]).toBeDisabled();
     expect(refreshed[3]).toBeDisabled();
   });
+
+  it("auto-expands and highlights the focused race when returning to race 3+", () => {
+    const onStart = vi.fn();
+    mockCompletedIds = ["race_1", "race_2"];
+
+    render(
+      <ThematicSeriesList
+        series={sampleSeries}
+        onStart={onStart}
+        highlightedRaceId="race_3"
+        highlightedRaceLabel="Ďalší na rade"
+      />,
+    );
+
+    expect(screen.getByText("Kolo 3: Etapa")).toBeInTheDocument();
+    expect(screen.getByText("Ďalší na rade")).toBeInTheDocument();
+    const card = screen.getByText("Kolo 3: Etapa").closest("[data-race-id]");
+    expect(card).toHaveAttribute("data-race-id", "race_3");
+  });
 });
