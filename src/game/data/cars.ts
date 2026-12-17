@@ -11,6 +11,7 @@ import { BATCH3_CAR_CATALOG } from "./carsCatalogBatch3";
 import { BATCH4_CAR_CATALOG } from "./carsCatalogBatch4";
 import { BATCH5_CAR_CATALOG } from "./carsCatalogBatch5";
 import { BATCH6_CAR_CATALOG } from "./carsCatalogBatch6";
+import { BATCH7_CAR_CATALOG } from "./carsCatalogBatch7";
 import { EXTRA_CAR_CATALOG } from "./carsExtra";
 
 export const BODY_TYPE_LABELS_SK: Record<BodyType, string> = {
@@ -1237,6 +1238,7 @@ export const CAR_CATALOG: CarSpec[] = [
   ...BATCH4_CAR_CATALOG,
   ...BATCH5_CAR_CATALOG,
   ...BATCH6_CAR_CATALOG,
+  ...BATCH7_CAR_CATALOG,
 ];
 
 export const BASE_CAR_CATALOG: CarSpec[] = [...CAR_CATALOG];
