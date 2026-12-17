@@ -12,6 +12,53 @@ export interface RandomizeAiOptions {
 
 export const rqPerCar = (limit: number): number => Math.floor(limit / 5);
 
+export interface LiveRqBudget {
+  limit: number;
+  usedRq: number;
+  remainingRq: number;
+  filledSlots: number;
+  emptySlots: number;
+  livePerCar: number;
+  averageUsedPerCar: number;
+  isOverLimit: boolean;
+}
+
+export function computeLiveRqBudget(
+  limit: number,
+  assignedRqs: Array<number | null | undefined>,
+  totalSlots = 5,
+): LiveRqBudget {
+  const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 0;
+  let usedRq = 0;
+  let filledSlots = 0;
+  for (let i = 0; i < totalSlots; i++) {
+    const rq = assignedRqs[i];
+    if (typeof rq === "number" && Number.isFinite(rq)) {
+      usedRq += rq;
+      filledSlots++;
+    }
+  }
+  const emptySlots = Math.max(0, totalSlots - filledSlots);
+  const remainingRq = safeLimit - usedRq;
+  const livePerCar =
+    emptySlots > 0
+      ? Math.max(0, Math.floor(remainingRq / emptySlots))
+      : Math.round(usedRq / Math.max(1, filledSlots));
+  const averageUsedPerCar =
+    filledSlots > 0 ? Math.round(usedRq / filledSlots) : rqPerCar(safeLimit);
+
+  return {
+    limit: safeLimit,
+    usedRq,
+    remainingRq,
+    filledSlots,
+    emptySlots,
+    livePerCar,
+    averageUsedPerCar,
+    isOverLimit: remainingRq < 0,
+  };
+}
+
 export function isLooseSurfaceTrack(track?: Track): boolean {
   if (!track) return false;
   return ["Gravel", "Mud", "Snow", "Ice"].includes(track.surface) || track.category === "Offroad";
