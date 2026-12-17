@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CAR_BY_ID, CAR_CATALOG } from "@/game/data/cars";
-import { randomizeAiTeam, rqPerCar } from "@/game/engine/raceBudget";
+import { computeLiveRqBudget, randomizeAiTeam, rqPerCar } from "@/game/engine/raceBudget";
 import { getCampaignStages } from "@/game/data/campaign";
 import { validateSeries } from "@/game/data/raceSeries";
 import { getCampaignAiTuning } from "@/game/data/campaignExpansion";
@@ -120,5 +120,42 @@ describe("race budgets", () => {
         expect(["Off-Road", "All-Surface"]).toContain(CAR_BY_ID[ids[1]!]?.tyreType);
       }
     }
+  });
+
+  it("computes live RQ per remaining slot dynamically as cars are assigned", () => {
+    expect(computeLiveRqBudget(250, [null, null, null, null, null])).toMatchObject({
+      usedRq: 0,
+      remainingRq: 250,
+      filledSlots: 0,
+      emptySlots: 5,
+      livePerCar: 50,
+      isOverLimit: false,
+    });
+
+    expect(computeLiveRqBudget(250, [90, 60, null, null, null])).toMatchObject({
+      usedRq: 150,
+      remainingRq: 100,
+      filledSlots: 2,
+      emptySlots: 3,
+      livePerCar: 33,
+      averageUsedPerCar: 75,
+      isOverLimit: false,
+    });
+
+    expect(computeLiveRqBudget(250, [60, 50, 45, 45, 40])).toMatchObject({
+      usedRq: 240,
+      remainingRq: 10,
+      filledSlots: 5,
+      emptySlots: 0,
+      livePerCar: 48,
+      isOverLimit: false,
+    });
+
+    expect(computeLiveRqBudget(200, [80, 70, 65, null, null])).toMatchObject({
+      usedRq: 215,
+      remainingRq: -15,
+      livePerCar: 0,
+      isOverLimit: true,
+    });
   });
 });
