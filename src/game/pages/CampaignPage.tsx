@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CheckCircle2, Play } from "lucide-react";
 import { RaceMatchFlow } from "../components/RaceMatchFlow";
 import { ThematicRaceCard } from "../components/ThematicRaceCard";
@@ -32,12 +32,37 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
   );
   const [tab, setTab] = useState<"campaign" | "challenges">(initialTab);
   const [region, setRegion] = useState<CampaignRegion>("USA");
+  const [expandedSeries, setExpandedSeries] = useState<Record<string, boolean>>({});
+  const [focusedRaceId, setFocusedRaceId] = useState<string | null>(null);
+  const [focusedRaceLabel, setFocusedRaceLabel] = useState<string>("");
   const [activeScenario, setActiveScenario] = useState<{
     scenario: RaceScenario;
     filterCheck?: (car: CarSpec) => boolean;
     filterLabel?: string;
+    sourceKind: "campaign" | "challenge" | "series";
+    seriesId?: string;
   } | null>(null);
   const [bannerImgFailed, setBannerImgFailed] = useState(false);
+
+  const toggleSeries = (seriesId: string) =>
+    setExpandedSeries((prev) => ({ ...prev, [seriesId]: !prev[seriesId] }));
+
+  useEffect(() => {
+    if (activeScenario || !focusedRaceId) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const target = Array.from(document.querySelectorAll<HTMLElement>("[data-race-id]")).find(
+        (el) => el.dataset.raceId === focusedRaceId,
+      );
+      target?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    });
+    const timerId = window.setTimeout(() => {
+      setFocusedRaceId((cur) => (cur === focusedRaceId ? null : cur));
+    }, 5000);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timerId);
+    };
+  }, [activeScenario, focusedRaceId]);
 
   const regions: CampaignRegion[] = ["USA", "Európa", "Ázia"];
 
@@ -59,7 +84,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
         aiTuning: getCampaignAiTuning(stage.stageNumber, trackId, stage.aiCarIds[idx]),
       })),
     };
-    setActiveScenario({ scenario });
+    setActiveScenario({ scenario, sourceKind: "campaign" });
   };
 
   const startChallenge = (chal: ChallengeSpec) => {
@@ -88,15 +113,22 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
       scenario,
       filterCheck: chal.filterCheck,
       filterLabel: chal.ruleSummary,
+      sourceKind: "challenge",
     });
   };
 
-  const startThematicRace = (race: ThematicRace, title: string) => {
+  const startThematicRace = (race: ThematicRace, title: string, bypassLockCheck = false) => {
     const ownerSeries = series.find((s) => s.races.some((r) => r.id === race.id));
-    if (ownerSeries) {
+    if (ownerSeries && !bypassLockCheck) {
       const idx = ownerSeries.races.findIndex((r) => r.id === race.id);
       if (idx > 0 && !profile.completedChallengeIds.includes(ownerSeries.races[idx - 1]!.id)) {
         return;
+      }
+    }
+    if (ownerSeries) {
+      const idx = ownerSeries.races.findIndex((r) => r.id === race.id);
+      if (idx >= 2) {
+        setExpandedSeries((prev) => ({ ...prev, [ownerSeries.id]: true }));
       }
     }
     const ruleSummary = summarizeRaceRequirements(race.requirements);
@@ -121,16 +153,94 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
         ? (car: CarSpec) => matchesRaceRequirements(car, race.requirements)
         : undefined,
       filterLabel: ruleSummary || undefined,
+      sourceKind: "series",
+      seriesId: ownerSeries?.id,
     });
   };
 
   if (activeScenario) {
+    const sourceId = activeScenario.scenario.sourceId;
+    let nextRaceLabel: string | undefined;
+    let onNextRace: (() => void) | undefined;
+
+    if (activeScenario.sourceKind === "series" && sourceId) {
+      const ownerSeries =
+        (activeScenario.seriesId
+          ? series.find((s) => s.id === activeScenario.seriesId)
+          : undefined) ?? series.find((s) => s.races.some((r) => r.id === sourceId));
+      if (ownerSeries) {
+        const idx = ownerSeries.races.findIndex((r) => r.id === sourceId);
+        const nextRace =
+          idx >= 0 && idx + 1 < ownerSeries.races.length ? ownerSeries.races[idx + 1] : null;
+        if (nextRace) {
+          nextRaceLabel = nextRace.title;
+          onNextRace = () => startThematicRace(nextRace, ownerSeries.title, true);
+        }
+      }
+    } else if (activeScenario.sourceKind === "campaign" && sourceId) {
+      const regionStages = CAMPAIGN_STAGES.filter((s) => s.region === region);
+      const idx = regionStages.findIndex((s) => s.id === sourceId);
+      const nextStage = idx >= 0 && idx + 1 < regionStages.length ? regionStages[idx + 1] : null;
+      if (nextStage) {
+        nextRaceLabel = `Etapa ${nextStage.stageNumber}: ${nextStage.title}`;
+        onNextRace = () => startStage(nextStage);
+      }
+    }
+
+    const handleExitScenario = () => {
+      if (activeScenario.sourceKind === "series" && sourceId) {
+        const ownerSeries =
+          (activeScenario.seriesId
+            ? series.find((s) => s.id === activeScenario.seriesId)
+            : undefined) ?? series.find((s) => s.races.some((r) => r.id === sourceId));
+        if (ownerSeries) {
+          const idx = ownerSeries.races.findIndex((r) => r.id === sourceId);
+          const clearedCurrent = profile.completedChallengeIds.includes(sourceId);
+          const nextRace =
+            clearedCurrent && idx >= 0 && idx + 1 < ownerSeries.races.length
+              ? ownerSeries.races[idx + 1]
+              : null;
+          const targetIdx = nextRace ? idx + 1 : Math.max(0, idx);
+          const targetRaceId = nextRace ? nextRace.id : sourceId;
+          if (targetIdx >= 2) {
+            setExpandedSeries((prev) => ({ ...prev, [ownerSeries.id]: true }));
+          }
+          setFocusedRaceId(targetRaceId);
+          setFocusedRaceLabel(
+            nextRace ? "Ďalší na rade" : clearedCurrent ? "Séria dokončená" : "Posledný hraný",
+          );
+        } else {
+          setFocusedRaceId(sourceId);
+          setFocusedRaceLabel("Posledný hraný");
+        }
+      } else if (activeScenario.sourceKind === "challenge" && sourceId) {
+        setFocusedRaceId(sourceId);
+        setFocusedRaceLabel(
+          profile.completedChallengeIds.includes(sourceId) ? "Splnená výzva" : "Posledný hraný",
+        );
+      } else if (activeScenario.sourceKind === "campaign" && sourceId) {
+        const regionStages = CAMPAIGN_STAGES.filter((s) => s.region === region);
+        const idx = regionStages.findIndex((s) => s.id === sourceId);
+        const clearedCurrent = profile.completedCampaignIds.includes(sourceId);
+        const nextStage =
+          clearedCurrent && idx >= 0 && idx + 1 < regionStages.length
+            ? regionStages[idx + 1]
+            : null;
+        setFocusedRaceId(nextStage ? nextStage.id : sourceId);
+        setFocusedRaceLabel(nextStage ? "Ďalšia etapa" : "Posledná etapa");
+      }
+      setActiveScenario(null);
+    };
+
     return (
       <RaceMatchFlow
+        key={activeScenario.scenario.id}
         scenario={activeScenario.scenario}
         filterCheck={activeScenario.filterCheck}
         filterLabel={activeScenario.filterLabel}
-        onExit={() => setActiveScenario(null)}
+        nextRaceLabel={nextRaceLabel}
+        onNextRace={onNextRace}
+        onExit={handleExitScenario}
       />
     );
   }
@@ -243,10 +353,16 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
             {stagesInRegion.map((stage) => {
               const cleared = profile.completedCampaignIds.includes(stage.id);
               const firstPack = stage.firstClearPackId ? PACK_BY_ID[stage.firstClearPackId] : null;
+              const isStageFocused = focusedRaceId === stage.id;
               return (
                 <div
                   key={stage.id}
-                  className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-white/[0.02] transition-colors"
+                  data-race-id={stage.id}
+                  className={`p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors ${
+                    isStageFocused
+                      ? "bg-amber-500/10 ring-1 ring-inset ring-amber-400/70"
+                      : "hover:bg-white/[0.02]"
+                  }`}
                 >
                   <div className="flex items-start gap-4 flex-1 min-w-0">
                     <div
@@ -347,6 +463,7 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
           {THEMATIC_CHALLENGES.map((chal) => (
             <ThematicRaceCard
               key={chal.id}
+              raceId={chal.id}
               title={chal.title}
               subtitle={chal.subtitle}
               ruleSummary={chal.ruleSummary}
@@ -355,10 +472,19 @@ export const CampaignPage: React.FC<CampaignPageProps> = ({ initialTab = "campai
               bonusPackId={chal.bonusPackId}
               trackIds={chal.trackIds}
               cleared={profile.completedChallengeIds.includes(chal.id)}
+              highlighted={focusedRaceId === chal.id}
+              focusLabel={focusedRaceId === chal.id ? focusedRaceLabel : undefined}
               onStart={() => startChallenge(chal)}
             />
           ))}
-          <ThematicSeriesList series={series} onStart={startThematicRace} />
+          <ThematicSeriesList
+            series={series}
+            onStart={startThematicRace}
+            expandedSeries={expandedSeries}
+            onToggleSeries={toggleSeries}
+            highlightedRaceId={focusedRaceId}
+            highlightedRaceLabel={focusedRaceLabel}
+          />
         </div>
       )}
     </div>
