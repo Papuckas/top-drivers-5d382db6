@@ -276,10 +276,18 @@ export interface MatchSimulationResult {
 
 export type PackSlotOdds = Partial<Record<RarityTier, number>>[];
 
+export type PackCategory = "base" | "tires" | "regions" | "special";
+
 export interface CardPack {
   id: string;
   name: string;
   subtitle: string;
+  category?: PackCategory;
+  poolFilter?: RaceRequirements;
+  filterLabel?: string;
+  themedSlotIndices?: number[];
+  /** Váhy slotov (0-based: 3 = K4, 4 = K5), z ktorých padne práve 1 tematická karta (napr. { 3: 60, 4: 40 }). */
+  themedSlotWeights?: Partial<Record<number, number>>;
   price: number;
   cardCount: number;
   guaranteedMinRarity: RarityTier;
