@@ -5,6 +5,7 @@ import { SURFACE_LABELS_SK, TRACK_BY_ID } from "../data/tracks";
 import { rqPerCar } from "../engine/raceBudget";
 
 interface Props {
+  raceId?: string;
   title: string;
   subtitle: string;
   ruleSummary?: string;
@@ -14,12 +15,15 @@ interface Props {
   trackIds: string[];
   cleared: boolean;
   locked?: boolean;
+  highlighted?: boolean;
+  focusLabel?: string;
   unlockHint?: string;
   stepLabel?: string;
   onStart: () => void;
 }
 
 export function ThematicRaceCard({
+  raceId,
   title,
   subtitle,
   ruleSummary,
@@ -29,6 +33,8 @@ export function ThematicRaceCard({
   trackIds,
   cleared,
   locked = false,
+  highlighted = false,
+  focusLabel,
   unlockHint,
   stepLabel,
   onStart,
@@ -37,8 +43,13 @@ export function ThematicRaceCard({
 
   return (
     <article
-      className={`rounded-lg border p-6 flex flex-col justify-between gap-5 text-card-foreground transition-opacity ${
-        locked ? "border-border/60 bg-card/55 opacity-75" : "border-border bg-card"
+      data-race-id={raceId}
+      className={`rounded-lg border p-6 flex flex-col justify-between gap-5 text-card-foreground transition-all ${
+        highlighted
+          ? "border-amber-400 ring-2 ring-amber-400/50 bg-amber-500/[0.06]"
+          : locked
+            ? "border-border/60 bg-card/55 opacity-75"
+            : "border-border bg-card"
       }`}
     >
       <div className="space-y-2.5">
@@ -52,12 +63,19 @@ export function ThematicRaceCard({
             {stepLabel ? `${stepLabel} · ` : ""}
             {locked ? "Zamknuté" : "Špeciálna výzva"}
           </span>
-          {cleared && (
-            <span className="inline-flex items-center gap-1 text-primary">
-              <CheckCircle2 size={14} />
-              Splnené
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {highlighted && focusLabel && (
+              <span className="rounded-sm bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                {focusLabel}
+              </span>
+            )}
+            {cleared && (
+              <span className="inline-flex items-center gap-1 text-primary">
+                <CheckCircle2 size={14} />
+                Splnené
+              </span>
+            )}
+          </div>
         </div>
         <h2 className="font-display text-2xl font-extrabold uppercase break-words">{title}</h2>
         <p className="text-sm text-muted-foreground">{subtitle}</p>

@@ -1,5 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, CheckCircle2, Play, Sparkles, AlertTriangle, Shuffle } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Play,
+  RotateCcw,
+  Sparkles,
+  AlertTriangle,
+  Shuffle,
+} from "lucide-react";
 import {
   CAR_BY_ID,
   computeEffectiveCarStats,
@@ -64,6 +73,8 @@ interface RaceMatchFlowProps {
   filterLabel?: string;
   onExit: () => void;
   onPlayAgain?: () => void;
+  nextRaceLabel?: string;
+  onNextRace?: () => void;
 }
 
 type MatchPhase = "SETUP" | "RACING" | "SUMMARY";
@@ -74,6 +85,8 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
   filterLabel,
   onExit,
   onPlayAgain,
+  nextRaceLabel,
+  onNextRace,
 }) => {
   const { profile, recordMatchResult, openRewardPack } = useGame();
   const [phase, setPhase] = useState<MatchPhase>("SETUP");
@@ -578,6 +591,11 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
   // ================= SUMMARY PHASE =================
   if (phase === "SUMMARY" && matchResult) {
     const bonusPack = matchResult.bonusPackId ? PACK_BY_ID[matchResult.bonusPackId] : null;
+    const alreadyClearedBefore = scenario.sourceId
+      ? profile.completedChallengeIds.includes(scenario.sourceId) ||
+        profile.completedCampaignIds.includes(scenario.sourceId)
+      : false;
+    const canGoNext = Boolean(onNextRace && (matchResult.playerWon || alreadyClearedBefore));
     return (
       <div className="space-y-5">
         <div
@@ -649,6 +667,33 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
                 className="px-4 py-2.5 rounded-sm bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
               >
                 Nový závod
+              </button>
+            )}
+            {!onPlayAgain && !matchResult.playerWon && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPhase("SETUP");
+                  setMatchResult(null);
+                  setRoundLiveScores({});
+                  setActiveRoundIdx(0);
+                  setRewardPackCards(null);
+                  setClaimedRewardPack(false);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-sm bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Skúsiť znova
+              </button>
+            )}
+            {canGoNext && onNextRace && (
+              <button
+                type="button"
+                onClick={onNextRace}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-sm bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+              >
+                <span>{nextRaceLabel ? `Ďalší závod: ${nextRaceLabel}` : "Ďalší závod"}</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
             )}
             <button

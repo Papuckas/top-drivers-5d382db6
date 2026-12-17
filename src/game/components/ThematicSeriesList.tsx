@@ -11,22 +11,40 @@ const INITIAL_VISIBLE_RACES = 2;
 export function ThematicSeriesList({
   series,
   onStart,
+  expandedSeries: controlledExpanded,
+  onToggleSeries,
+  highlightedRaceId,
+  highlightedRaceLabel,
 }: {
   series: RaceSeries[];
   onStart: (race: ThematicRace, title: string) => void;
+  expandedSeries?: Record<string, boolean>;
+  onToggleSeries?: (seriesId: string) => void;
+  highlightedRaceId?: string | null;
+  highlightedRaceLabel?: string;
 }) {
   const { profile } = useGame();
-  const [expandedSeries, setExpandedSeries] = useState<Record<string, boolean>>({});
+  const [internalExpanded, setInternalExpanded] = useState<Record<string, boolean>>({});
+  const expandedMap = controlledExpanded ?? internalExpanded;
 
-  const toggleSeries = (seriesId: string) =>
-    setExpandedSeries((prev) => ({ ...prev, [seriesId]: !prev[seriesId] }));
+  const toggleSeries = (seriesId: string) => {
+    if (onToggleSeries) {
+      onToggleSeries(seriesId);
+      return;
+    }
+    setInternalExpanded((prev) => ({ ...prev, [seriesId]: !prev[seriesId] }));
+  };
 
   return (
     <div className="col-span-full space-y-6 text-foreground">
       {series
         .filter((section) => section.races.length > 0)
         .map((section) => {
-          const isExpanded = Boolean(expandedSeries[section.id]);
+          const focusIndex = highlightedRaceId
+            ? section.races.findIndex((race) => race.id === highlightedRaceId)
+            : -1;
+          const isExpanded =
+            Boolean(expandedMap[section.id]) || focusIndex >= INITIAL_VISIBLE_RACES;
           const hasHidden = section.races.length > INITIAL_VISIBLE_RACES;
           const visibleRaces = isExpanded
             ? section.races
@@ -39,6 +57,7 @@ export function ThematicSeriesList({
           return (
             <section
               key={section.id}
+              data-series-id={section.id}
               className="space-y-3 rounded-lg border border-border/70 bg-card/30 p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -68,10 +87,12 @@ export function ThematicSeriesList({
                     idx === 0 ||
                     (prevRace ? profile.completedChallengeIds.includes(prevRace.id) : true);
                   const cleared = profile.completedChallengeIds.includes(race.id);
+                  const isHighlighted = highlightedRaceId === race.id;
 
                   return (
                     <ThematicRaceCard
                       key={race.id}
+                      raceId={race.id}
                       title={race.title}
                       subtitle={section.title}
                       limit={Math.min(profile.rqLevel, race.rqLimit)}
@@ -81,6 +102,8 @@ export function ThematicSeriesList({
                       trackIds={race.trackIds}
                       cleared={cleared}
                       locked={!unlocked}
+                      highlighted={isHighlighted}
+                      focusLabel={isHighlighted ? highlightedRaceLabel : undefined}
                       stepLabel={`Závod ${idx + 1}/${section.races.length}`}
                       unlockHint={
                         !unlocked && prevRace ? `Najprv dokonči: ${prevRace.title}` : undefined
