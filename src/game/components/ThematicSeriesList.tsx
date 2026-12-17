@@ -1,12 +1,23 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, PackageOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { RaceSeries, ThematicRace } from "../data/raceSeries";
 import { ThematicRaceCard } from "./ThematicRaceCard";
+import { PackOpeningModal } from "./PackOpeningModal";
 import { useGame } from "../state/gameContext";
 import { summarizeRaceRequirements } from "../engine/raceRequirements";
+import { resolveRecommendedPackForSeries } from "../engine/recommendedPack";
+import type { CarSpec, PlayerSettings } from "../types/game";
 
 const INITIAL_VISIBLE_RACES = 2;
+
+const DEFAULT_MODAL_SETTINGS: PlayerSettings = {
+  speedUnit: "kmh",
+  weightUnit: "kg",
+  animSpeed: 1,
+  fps: 60,
+  soundEnabled: false,
+};
 
 export function ThematicSeriesList({
   series,
@@ -23,8 +34,15 @@ export function ThematicSeriesList({
   highlightedRaceId?: string | null;
   highlightedRaceLabel?: string;
 }) {
-  const { profile } = useGame();
+  const game = useGame();
+  const { profile } = game;
   const [internalExpanded, setInternalExpanded] = useState<Record<string, boolean>>({});
+  const [openedPack, setOpenedPack] = useState<{
+    name: string;
+    cards: CarSpec[];
+    accentColor?: string;
+  } | null>(null);
+  const [packError, setPackError] = useState<string | null>(null);
   const expandedMap = controlledExpanded ?? internalExpanded;
 
   const toggleSeries = (seriesId: string) => {
@@ -35,8 +53,30 @@ export function ThematicSeriesList({
     setInternalExpanded((prev) => ({ ...prev, [seriesId]: !prev[seriesId] }));
   };
 
+  const handleQuickBuyPack = (packId: string, packName: string, accentColor?: string) => {
+    if (!game.buyPack) return;
+    setPackError(null);
+    const res = game.buyPack(packId);
+    if (!res.ok) {
+      setPackError(res.error ?? "Nedostatok financií na nákup balíčka.");
+      return;
+    }
+    setOpenedPack({ name: packName, cards: res.cars, accentColor });
+  };
+
+  const playerCash = profile.cash ?? 0;
+
   return (
     <div className="col-span-full space-y-6 text-foreground">
+      {packError && (
+        <div
+          role="alert"
+          className="rounded-md border border-rose-500/40 bg-rose-950/40 px-4 py-2.5 text-xs text-rose-200"
+        >
+          {packError}
+        </div>
+      )}
+
       {series
         .filter((section) => section.races.length > 0)
         .map((section) => {
@@ -53,6 +93,8 @@ export function ThematicSeriesList({
           const completedCount = section.races.filter((race) =>
             profile.completedChallengeIds.includes(race.id),
           ).length;
+          const recommended = resolveRecommendedPackForSeries(section);
+          const canAffordPack = recommended ? playerCash >= recommended.pack.price : false;
 
           return (
             <section
@@ -79,6 +121,47 @@ export function ThematicSeriesList({
                   )}
                 </div>
               </div>
+
+              {recommended && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/10 bg-[#0B1018]/80 px-3.5 py-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className="w-1.5 h-7 rounded-full shrink-0"
+                      style={{ backgroundColor: recommended.pack.accentColor }}
+                    />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-white">
+                        <span>{recommended.pack.name}</span>
+                        {recommended.pack.filterLabel && (
+                          <span className="font-mono text-[10px] text-amber-300">
+                            · {recommended.pack.filterLabel}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-400 truncate">{recommended.reason}</p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={canAffordPack ? "default" : "outline"}
+                    disabled={!canAffordPack || !game.buyPack}
+                    onClick={() =>
+                      handleQuickBuyPack(
+                        recommended.pack.id,
+                        recommended.pack.name,
+                        recommended.pack.accentColor,
+                      )
+                    }
+                    className="shrink-0 text-xs font-mono"
+                  >
+                    <PackageOpen size={14} />
+                    {canAffordPack
+                      ? `Kúpiť ($${recommended.pack.price.toLocaleString("sk-SK")})`
+                      : `Potrebuješ $${recommended.pack.price.toLocaleString("sk-SK")}`}
+                  </Button>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {visibleRaces.map((race, idx) => {
@@ -133,6 +216,16 @@ export function ThematicSeriesList({
             </section>
           );
         })}
+
+      {openedPack && (
+        <PackOpeningModal
+          packName={openedPack.name}
+          cards={openedPack.cards}
+          packAccentColor={openedPack.accentColor}
+          settings={profile.settings ?? DEFAULT_MODAL_SETTINGS}
+          onClose={() => setOpenedPack(null)}
+        />
+      )}
     </div>
   );
 }

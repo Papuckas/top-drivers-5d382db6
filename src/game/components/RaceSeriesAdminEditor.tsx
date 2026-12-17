@@ -22,7 +22,8 @@ import {
   formatAccel0to100,
   RARITY_ORDER,
 } from "../data/cars";
-import { PACK_BY_ID } from "../data/campaign";
+import { CARD_PACKS, PACK_BY_ID } from "../data/campaign";
+import { resolveRecommendedPackForSeries } from "../engine/recommendedPack";
 import { SURFACE_LABELS_SK, TRACK_BY_ID, TRACK_CATALOG } from "../data/tracks";
 import { deleteRaceSeries, raceSeriesKey, saveRaceSeries, useRaceSeries } from "../data/raceSeries";
 import type { RaceSeries, ThematicRace } from "../data/raceSeries";
@@ -554,7 +555,7 @@ export function RaceSeriesAdminEditor() {
       {draft && (
         <div className="space-y-5">
           <div className="flex flex-wrap items-end gap-3">
-            <label className="flex-1 min-w-[240px] max-w-lg text-sm">
+            <label className="flex-1 min-w-[220px] max-w-md text-sm">
               Názov série
               <input
                 aria-label="Názov série"
@@ -562,6 +563,29 @@ export function RaceSeriesAdminEditor() {
                 value={draft.title}
                 onChange={(e) => setDraft({ ...draft, title: e.target.value })}
               />
+            </label>
+            <label className="min-w-[220px] max-w-xs text-sm">
+              Odporúčaný balíček do série
+              <select
+                aria-label="Odporúčaný balíček série"
+                className={field}
+                value={draft.recommendedPackId ?? ""}
+                onChange={(e) =>
+                  setDraft({ ...draft, recommendedPackId: e.target.value || undefined })
+                }
+              >
+                <option value="">
+                  Auto (
+                  {resolveRecommendedPackForSeries({ ...draft, recommendedPackId: undefined })?.pack
+                    .name ?? "Ceramic"}
+                  )
+                </option>
+                {CARD_PACKS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} (${p.price.toLocaleString("sk-SK")})
+                  </option>
+                ))}
+              </select>
             </label>
             <Button
               type="button"
