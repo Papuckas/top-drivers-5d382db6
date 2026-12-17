@@ -993,6 +993,9 @@ export function RaceSeriesAdminEditor() {
                           value={race.aiBudget}
                           onChange={(e) => patchRace(index, { aiBudget: Number(e.target.value) })}
                         />
+                        <span className="text-xs text-muted-foreground">
+                          {rqPerCar(race.aiBudget)} RQ / auto
+                        </span>
                       </label>
                       <label>
                         Odmena $

@@ -19,7 +19,7 @@ import {
 import { PACK_BY_ID } from "../data/campaign";
 import { SURFACE_LABELS_SK, SURFACE_THEME, TRACK_BY_ID } from "../data/tracks";
 import { simulateMatch } from "../engine/simulation";
-import { rqPerCar } from "../engine/raceBudget";
+import { computeLiveRqBudget } from "../engine/raceBudget";
 import { selectQuickTeam } from "../engine/quickSelect";
 import { CarFilterBar } from "./CarFilterBar";
 import {
@@ -121,14 +121,15 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
     [assignedIds, profile.garage],
   );
 
-  const usedRq = useMemo(
+  const liveBudget = useMemo(
     () =>
-      assignedCars.reduce((sum, item) => {
-        if (!item) return sum;
-        return sum + (CAR_BY_ID[item.carId]?.rq ?? 0);
-      }, 0),
-    [assignedCars],
+      computeLiveRqBudget(
+        effectiveRqLimit,
+        assignedCars.map((item) => (item ? (CAR_BY_ID[item.carId]?.rq ?? 0) : null)),
+      ),
+    [effectiveRqLimit, assignedCars],
   );
+  const usedRq = liveBudget.usedRq;
 
   const allSlotsFilled = assignedCars.every((c) => c !== null);
   const withinRqLimit = usedRq <= effectiveRqLimit;
@@ -253,9 +254,25 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
               <strong className={withinRqLimit ? "text-emerald-400" : "text-rose-400"}>
                 {usedRq} / {effectiveRqLimit}
               </strong>
-              <span className="ml-2 text-muted-foreground">
-                · {rqPerCar(effectiveRqLimit)} RQ / auto
-              </span>
+              {liveBudget.isOverLimit ? (
+                <span className="ml-2 text-rose-400 font-semibold">
+                  · Prekročené o {Math.abs(liveBudget.remainingRq)} RQ
+                </span>
+              ) : liveBudget.emptySlots > 0 ? (
+                <span className="ml-2 text-slate-300">
+                  · <strong className="text-amber-300">{liveBudget.livePerCar} RQ / auto</strong>
+                  <span className="text-slate-400">
+                    {" "}
+                    (zostáva {liveBudget.remainingRq} RQ na {liveBudget.emptySlots})
+                  </span>
+                </span>
+              ) : (
+                <span className="ml-2 text-slate-300">
+                  ·{" "}
+                  <strong className="text-emerald-300">Ø {liveBudget.livePerCar} RQ / auto</strong>
+                  <span className="text-slate-400"> (zostáva {liveBudget.remainingRq} RQ)</span>
+                </span>
+              )}
               {profile.rqLevel < scenario.rqLimit && (
                 <span className="ml-1.5 text-[10px] text-amber-400">
                   (tvoj strop Lvl {profile.level})
@@ -429,8 +446,9 @@ export const RaceMatchFlow: React.FC<RaceMatchFlowProps> = ({
                           ? "Vyber auto z garáže nižšie"
                           : `Priradiť na Trať ${round.roundNumber}`}
                       </div>
-                      <div className="text-[11px] font-mono text-slate-500 mt-0.5">
-                        Kliknutím označíš pozíciu
+                      <div className="text-[11px] font-mono text-amber-400/80 mt-0.5 tabular-nums">
+                        ~{liveBudget.livePerCar} RQ / auto · voľných{" "}
+                        {Math.max(0, liveBudget.remainingRq)} RQ
                       </div>
                     </div>
                   )}
